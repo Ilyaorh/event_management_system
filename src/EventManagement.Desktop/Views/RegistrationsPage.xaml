@@ -1,0 +1,31 @@
+<UserControl x:Class="EventManagement.Desktop.Views.RegistrationsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="Page_Loaded">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid Margin="0,0,0,24">
+            <StackPanel>
+                <TextBlock Text="Регистрации" Style="{StaticResource Title}" />
+                <TextBlock x:Name="CountText" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                <ComboBox x:Name="EventFilter" Width="260" DisplayMemberPath="Title" Margin="0,0,20,0" SelectionChanged="Filter_Changed" />
+                <Button Content="Показать билет" Margin="0,0,12,0" Click="Ticket_Click" />
+                <Button Content="Отменить регистрацию" Style="{StaticResource Danger}" Click="Cancel_Click" />
+            </StackPanel>
+        </Grid>
+        <DataGrid x:Name="Grid" Grid.Row="1">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Участник" Binding="{Binding ParticipantName}" Width="*" />
+                <DataGridTextColumn Header="Мероприятие" Binding="{Binding EventTitle}" Width="*" />
+                <DataGridTextColumn Header="Дата записи" Binding="{Binding Date}" Width="170" />
+                <DataGridTextColumn Header="Регистрация" Binding="{Binding Status}" Width="130" />
+                <DataGridTextColumn Header="Билет" Binding="{Binding Ticket}" Width="130" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
+</UserControl>

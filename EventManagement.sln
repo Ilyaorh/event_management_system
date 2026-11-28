@@ -13,6 +13,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EventManagement.Tests", "tests\EventManagement.Tests\EventManagement.Tests.csproj", "{C3DA8002-23F0-411E-9717-63B1AA17B146}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EventManagement.Desktop", "src\EventManagement.Desktop\EventManagement.Desktop.csproj", "{B771204A-14C4-49B8-AAF9-16C85202F468}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -59,6 +61,18 @@ Global
 		{C3DA8002-23F0-411E-9717-63B1AA17B146}.Release|x64.Build.0 = Release|Any CPU
 		{C3DA8002-23F0-411E-9717-63B1AA17B146}.Release|x86.ActiveCfg = Release|Any CPU
 		{C3DA8002-23F0-411E-9717-63B1AA17B146}.Release|x86.Build.0 = Release|Any CPU
+		{B771204A-14C4-49B8-AAF9-16C85202F468}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B771204A-14C4-49B8-AAF9-16C85202F468}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B771204A-14C4-49B8-AAF9-16C85202F468}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B771204A-14C4-49B8-AAF9-16C85202F468}.Debug|x64.Build.0 = Debug|Any CPU
+		{B771204A-14C4-49B8-AAF9-16C85202F468}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{B771204A-14C4-49B8-AAF9-16C85202F468}.Debug|x86.Build.0 = Debug|Any CPU
+		{B771204A-14C4-49B8-AAF9-16C85202F468}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B771204A-14C4-49B8-AAF9-16C85202F468}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B771204A-14C4-49B8-AAF9-16C85202F468}.Release|x64.ActiveCfg = Release|Any CPU
+		{B771204A-14C4-49B8-AAF9-16C85202F468}.Release|x64.Build.0 = Release|Any CPU
+		{B771204A-14C4-49B8-AAF9-16C85202F468}.Release|x86.ActiveCfg = Release|Any CPU
+		{B771204A-14C4-49B8-AAF9-16C85202F468}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -67,5 +81,6 @@ Global
 		{B70F26E8-823B-40A4-B10E-77244E4BB250} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{95908964-20B3-4D63-A284-9B8AADAFA669} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{C3DA8002-23F0-411E-9717-63B1AA17B146} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{B771204A-14C4-49B8-AAF9-16C85202F468} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal
