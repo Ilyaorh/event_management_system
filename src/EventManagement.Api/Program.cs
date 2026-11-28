@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<EventManagementDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("Events") ?? "Data Source=events.db"));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Events") ?? "Host=localhost;Port=5432;Database=event_management;Username=postgres"));
 builder.Services.AddScoped<EventService>();
 builder.Services.AddScoped<IEventCapacityService>(provider => provider.GetRequiredService<EventService>());
 builder.Services.AddScoped<ParticipantService>();

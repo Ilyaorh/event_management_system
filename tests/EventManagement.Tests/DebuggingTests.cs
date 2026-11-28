@@ -14,7 +14,7 @@ public class DebuggingTests
     [Fact]
     public async Task TicketGeneration_RejectsNullRequestExplicitly()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         var tickets = new TicketService(db);
         await Assert.ThrowsAsync<ArgumentNullException>(() => tickets.GenerateAsync(null!, CancellationToken.None));
@@ -23,7 +23,7 @@ public class DebuggingTests
     [Fact]
     public async Task StartedEvent_CannotAcceptNewRegistration()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         var user = await new ParticipantService(db).CreateAsync(new CreateParticipantRequest("Участник"), CancellationToken.None);
         var ev = new EventRecord

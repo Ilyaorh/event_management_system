@@ -27,7 +27,7 @@ public class RegistrationTests
     [Fact]
     public async Task InvalidCapacity_IsRejected()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         var error = await Assert.ThrowsAsync<DomainException>(() => new EventService(db).CreateAsync(
             new CreateEventRequest("Встреча", "", DateTimeOffset.UtcNow.AddDays(1), "Зал", 0), Ct));
@@ -37,7 +37,7 @@ public class RegistrationTests
     [Fact]
     public async Task Registration_ReservesSeatAndCreatesPngTicket()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         var (ev, user) = await Prepare(db);
         var result = await Service(db).CreateAsync(new CreateRegistrationRequest(user.Id, ev.Id), Ct);
@@ -52,7 +52,7 @@ public class RegistrationTests
     [Fact]
     public async Task DuplicateRegistration_DoesNotConsumeAnotherSeat()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         var (ev, user) = await Prepare(db, 2);
         await Service(db).CreateAsync(new CreateRegistrationRequest(user.Id, ev.Id), Ct);
@@ -64,7 +64,7 @@ public class RegistrationTests
     [Fact]
     public async Task FullEvent_RejectsAnotherParticipant()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         var (ev, first) = await Prepare(db);
         var second = await new ParticipantService(db).CreateAsync(new CreateParticipantRequest("Второй участник"), Ct);
@@ -77,7 +77,7 @@ public class RegistrationTests
     [Fact]
     public async Task Cancel_RestoresSeatOnlyOnceAndAllowsNewRegistration()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         var (ev, user) = await Prepare(db);
         var service = Service(db);
@@ -93,7 +93,7 @@ public class RegistrationTests
     [Fact]
     public async Task CheckIn_IsSingleUseAndPreventsCancellation()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         var (ev, user) = await Prepare(db);
         var service = Service(db);
@@ -110,7 +110,7 @@ public class RegistrationTests
     [Fact]
     public async Task TicketFailure_RollsBackRegistrationAndSeat()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         var (ev, user) = await Prepare(db);
         await Assert.ThrowsAsync<InvalidOperationException>(() => Service(db, new FailingTicketService()).CreateAsync(new CreateRegistrationRequest(user.Id, ev.Id), Ct));

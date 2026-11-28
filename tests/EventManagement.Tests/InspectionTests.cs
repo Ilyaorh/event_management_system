@@ -16,7 +16,7 @@ public class InspectionTests
     [Fact]
     public async Task Reserve_RejectsNullRequestExplicitly()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         await Assert.ThrowsAsync<ArgumentNullException>(() => new EventService(db).ReserveAsync(null!, Ct));
     }
@@ -24,7 +24,7 @@ public class InspectionTests
     [Fact]
     public async Task MissingParticipant_DoesNotConsumeSeat()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         var ev = await new EventService(db).CreateAsync(new CreateEventRequest("Семинар", "", DateTimeOffset.UtcNow.AddDays(1), "Зал", 1), Ct);
         var registrations = new RegistrationService(db, new EventService(db), new TicketService(db), NullLogger<RegistrationService>.Instance);
@@ -37,7 +37,7 @@ public class InspectionTests
     [Fact]
     public async Task CancelledToken_StopsDatabaseRead()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
@@ -47,7 +47,7 @@ public class InspectionTests
     [Fact]
     public async Task ConcurrentRequests_OnlyOneTakesLastSeat()
     {
-        using var fixture = new SqliteFixture();
+        using var fixture = new PostgresFixture();
         Guid eventId;
         Guid firstId;
         Guid secondId;
