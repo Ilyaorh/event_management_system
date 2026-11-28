@@ -13,7 +13,13 @@
                 <TextBlock x:Name="CountText" Style="{StaticResource Caption}" Margin="0,8,0,0" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                <ComboBox x:Name="EventFilter" Width="260" DisplayMemberPath="Title" Margin="0,0,20,0" SelectionChanged="Filter_Changed" />
+                <ComboBox x:Name="EventFilter" Width="260" Margin="0,0,20,0" SelectionChanged="Filter_Changed">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Title}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
                 <Button Content="Показать билет" Margin="0,0,12,0" Click="Ticket_Click" />
                 <Button Content="Отменить регистрацию" Style="{StaticResource Danger}" Click="Cancel_Click" />
             </StackPanel>
