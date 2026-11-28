@@ -34,3 +34,12 @@ public sealed class TicketRecord
     public string UniqueCode { get; set; } = "";
     public string Status { get; set; } = "Active";
 }
+
+public sealed class AccountRecord
+{
+    public Guid Id { get; set; }
+    public string Login { get; set; } = "";
+    public string PasswordHash { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string Role { get; set; } = "Organizer";
+}

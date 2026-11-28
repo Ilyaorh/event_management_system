@@ -8,9 +8,11 @@ public sealed class EventManagementDbContext(DbContextOptions<EventManagementDbC
     public DbSet<ParticipantRecord> Participants => Set<ParticipantRecord>();
     public DbSet<RegistrationRecord> Registrations => Set<RegistrationRecord>();
     public DbSet<TicketRecord> Tickets => Set<TicketRecord>();
+    public DbSet<AccountRecord> Accounts => Set<AccountRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<AccountRecord>().HasIndex(x => x.Login).IsUnique();
         modelBuilder.Entity<RegistrationRecord>().HasIndex(x => new { x.EventId, x.UserId })
             .IsUnique().HasFilter("\"Status\" = 'Active'");
         modelBuilder.Entity<RegistrationRecord>().HasOne<EventRecord>().WithMany()

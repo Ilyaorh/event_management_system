@@ -36,6 +36,16 @@ public sealed class EventService(EventManagementDbContext db) : IEventCapacitySe
         return events.OrderBy(item => item.StartDate).Select(ToDto).ToArray();
     }
 
+    public async Task CancelAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var item = await db.Events.SingleOrDefaultAsync(x => x.Id == id, cancellationToken)
+            ?? throw new DomainException("EVENT_NOT_FOUND", "Мероприятие не найдено.");
+        if (item.Status == "Cancelled")
+            return;
+        item.Status = "Cancelled";
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<EventDto> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         var item = await db.Events.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, cancellationToken)

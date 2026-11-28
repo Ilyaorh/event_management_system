@@ -16,6 +16,12 @@ public sealed class ParticipantService(EventManagementDbContext db)
         await db.SaveChangesAsync(cancellationToken);
         return new ParticipantDto(user.Id, user.Name);
     }
+    public async Task<IReadOnlyList<ParticipantDto>> ListAsync(CancellationToken cancellationToken)
+    {
+        var items = await db.Participants.AsNoTracking().OrderBy(x => x.Name).ToListAsync(cancellationToken);
+        return items.Select(x => new ParticipantDto(x.Id, x.Name)).ToArray();
+    }
+
     public async Task<ParticipantDto> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         var user = await db.Participants.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, cancellationToken)

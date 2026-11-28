@@ -1,0 +1,31 @@
+using EventManagement.Core.Contracts;
+using EventManagement.Core.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace EventManagement.Core.Reports;
+
+public sealed class ReportService(EventManagementDbContext db)
+{
+    public async Task<IReadOnlyList<RegistrationRow>> RegistrationsAsync(Guid? eventId, CancellationToken cancellationToken)
+    {
+        var query = from r in db.Registrations.AsNoTracking()
+                    join e in db.Events.AsNoTracking() on r.EventId equals e.Id
+                    join p in db.Participants.AsNoTracking() on r.UserId equals p.Id
+                    join t in db.Tickets.AsNoTracking() on r.Id equals t.RegistrationId
+                    where eventId == null || r.EventId == eventId
+                    select new RegistrationRow(r.Id, e.Id, e.Title, p.Name, r.RegisteredAt, r.Status, t.Id, t.UniqueCode, t.Status);
+        var rows = await query.ToListAsync(cancellationToken);
+        return rows.OrderByDescending(x => x.RegisteredAt).ToArray();
+    }
+
+    public async Task<StatisticsDto> StatisticsAsync(CancellationToken cancellationToken)
+    {
+        var events = await db.Events.AsNoTracking().Where(x => x.Status == "Published").ToListAsync(cancellationToken);
+        var participants = await db.Participants.CountAsync(cancellationToken);
+        var active = await db.Registrations.CountAsync(x => x.Status == "Active", cancellationToken);
+        var cancelled = await db.Registrations.CountAsync(x => x.Status == "Cancelled", cancellationToken);
+        var used = await db.Tickets.CountAsync(x => x.Status == "Used", cancellationToken);
+        return new StatisticsDto(events.Count, participants, active, used, cancelled,
+            events.Sum(x => x.TotalCapacity), events.Sum(x => x.AvailableSeats));
+    }
+}

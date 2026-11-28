@@ -17,7 +17,7 @@ builder.Services.AddScoped<RegistrationService>();
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
-    await scope.ServiceProvider.GetRequiredService<EventManagementDbContext>().Database.EnsureCreatedAsync();
+    await DatabaseInitializer.InitializeAsync(scope.ServiceProvider.GetRequiredService<EventManagementDbContext>(), CancellationToken.None);
 }
 
 app.Use(async (context, next) =>
