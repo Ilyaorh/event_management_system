@@ -55,7 +55,7 @@ public partial class ReportsPage : UserControl
             x.EventTitle,
             Date = Texts.Date(x.RegisteredAt),
             Status = Texts.RegistrationStatus(x.Status),
-            Code = x.TicketCode,
+            Code = x.TicketCode.Length > 12 ? x.TicketCode[..12] + "…" : x.TicketCode,
             Ticket = Texts.TicketStatus(x.TicketStatus)
         }).ToList();
         TotalValue.Text = rows.Count.ToString();

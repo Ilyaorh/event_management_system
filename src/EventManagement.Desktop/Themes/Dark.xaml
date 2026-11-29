@@ -106,7 +106,7 @@
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Foreground" Value="{StaticResource SecondaryBrush}" />
-        <Setter Property="Margin" Value="0,0,28,0" />
+        <Setter Property="Margin" Value="0,0,24,0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
