@@ -1,6 +1,5 @@
 using EventManagement.Core.Data;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace EventManagement.Tests;
 
@@ -24,9 +23,7 @@ internal sealed class PostgresFixture : IDisposable
 
     public void Dispose()
     {
-        NpgsqlConnection.ClearAllPools();
-        using var db = new EventManagementDbContext(new DbContextOptionsBuilder<EventManagementDbContext>()
-            .UseNpgsql($"{Server};Database=postgres").Options);
-        db.Database.ExecuteSqlRaw($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
+        using var db = Open();
+        db.Database.EnsureDeleted();
     }
 }
