@@ -26,6 +26,7 @@ public partial class MainWindow : Window
             "participants" => new ParticipantsPage(),
             "registrations" => new RegistrationsPage(),
             "checkin" => new CheckInPage(),
+            "reports" => new ReportsPage(),
             "accounts" => new AccountsPage(),
             _ => new DashboardPage()
         };

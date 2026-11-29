@@ -1,5 +1,6 @@
 using EventManagement.Core.Contracts;
 using EventManagement.Core.Data;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 
 namespace EventManagement.Core.Reports;
@@ -27,5 +28,29 @@ public sealed class ReportService(EventManagementDbContext db)
         var used = await db.Tickets.CountAsync(x => x.Status == "Used", cancellationToken);
         return new StatisticsDto(events.Count, participants, active, used, cancelled,
             events.Sum(x => x.TotalCapacity), events.Sum(x => x.AvailableSeats));
+    }
+
+    public static string ToCsv(IEnumerable<RegistrationRow> rows)
+    {
+        var text = new StringBuilder();
+        text.AppendLine("Участник;Мероприятие;Дата записи;Регистрация;Код билета;Билет");
+        foreach (var row in rows)
+        {
+            text.AppendLine(string.Join(';',
+                Cell(row.ParticipantName),
+                Cell(row.EventTitle),
+                row.RegisteredAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
+                row.Status == "Cancelled" ? "Отменена" : "Активна",
+                row.TicketCode,
+                row.TicketStatus switch { "Used" => "Использован", "Cancelled" => "Отменён", _ => "Действует" }));
+        }
+        return text.ToString();
+    }
+
+    private static string Cell(string value)
+    {
+        if (value.IndexOfAny([';', '"', '\n']) < 0)
+            return value;
+        return "\"" + value.Replace("\"", "\"\"") + "\"";
     }
 }

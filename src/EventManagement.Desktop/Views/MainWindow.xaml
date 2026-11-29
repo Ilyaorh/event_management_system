@@ -22,6 +22,7 @@
                     <RadioButton Content="Участники" Style="{StaticResource NavButton}" GroupName="Nav" Checked="Nav_Checked" Tag="participants" />
                     <RadioButton Content="Регистрации" Style="{StaticResource NavButton}" GroupName="Nav" Checked="Nav_Checked" Tag="registrations" />
                     <RadioButton Content="Проход" Style="{StaticResource NavButton}" GroupName="Nav" Checked="Nav_Checked" Tag="checkin" />
+                    <RadioButton Content="Отчёты" Style="{StaticResource NavButton}" GroupName="Nav" Checked="Nav_Checked" Tag="reports" />
                     <RadioButton x:Name="NavAccounts" Content="Пользователи" Style="{StaticResource NavButton}" GroupName="Nav" Checked="Nav_Checked" Tag="accounts" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
