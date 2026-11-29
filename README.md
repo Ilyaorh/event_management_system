@@ -23,7 +23,11 @@
 
 ## Запуск
 
-Нужны Git, .NET SDK 9 и PostgreSQL.
+Нужны Git, .NET SDK 9 и PostgreSQL. Базу можно поднять через Docker:
+
+```bash
+docker compose up -d
+```
 
 ```bash
 git clone https://github.com/Ilyaorh/event_management_system.git
