@@ -9,10 +9,16 @@
             <ColumnDefinition Width="320" />
         </Grid.ColumnDefinitions>
         <DockPanel>
-            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,24">
-                <TextBlock Text="Участники" Style="{StaticResource Title}" />
-                <TextBlock x:Name="CountText" Style="{StaticResource Caption}" Margin="0,8,0,0" />
-            </StackPanel>
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,24">
+                <StackPanel>
+                    <TextBlock Text="Участники" Style="{StaticResource Title}" />
+                    <TextBlock x:Name="CountText" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+                </StackPanel>
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="240">
+                    <TextBlock Text="Поиск по имени" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+                    <TextBox x:Name="SearchBox" TextChanged="Search_Changed" />
+                </StackPanel>
+            </Grid>
             <DataGrid x:Name="Grid">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Имя" Binding="{Binding Name}" Width="*" />
