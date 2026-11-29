@@ -18,19 +18,7 @@
 - **Users**: минимальный учёт участников без входа в систему.
 - **API**: HTTP-контракты и сопоставление ошибок; бизнес-правила находятся вне обработчиков.
 
-```mermaid
-flowchart LR
-  Client[Клиент HTTP] --> API[ASP.NET Core API]
-  API --> Events[Events]
-  API --> Users[Users]
-  API --> Registrations[Registrations]
-  Registrations -->|резервирование| Events
-  Registrations -->|выпуск и отмена| Tickets[Tickets]
-  Events --> DB[(SQLite)]
-  Registrations --> DB
-  Tickets --> DB
-  Users --> DB
-```
+![Архитектура приложения](img/architecture.png)
 
 Существующие [протокол резервирования](11_protocol-1.md) и [протокол выпуска билета](12_protocol-2.md) определены до интеграции. При реализации их необходимо согласовать с фактическими сигнатурами, ошибками и границами транзакции. Заявленные ранее сетевые таймауты и авторизация не считаются реализованными без кода и подтверждающих проверок.
 
