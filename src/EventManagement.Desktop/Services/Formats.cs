@@ -5,7 +5,8 @@ namespace EventManagement.Desktop.Services;
 
 public static class Texts
 {
-    public static string EventStatus(string value) => value == "Cancelled" ? "Отменено" : "Открыто";
+    public static string EventStatus(string value, DateTimeOffset? start = null) =>
+        value == "Cancelled" ? "Отменено" : start is { } at && at <= DateTimeOffset.UtcNow ? "Завершено" : "Открыто";
 
     public static string RegistrationStatus(string value) => value == "Cancelled" ? "Отменена" : "Активна";
 
@@ -24,7 +25,7 @@ public sealed class StatusBrushConverter : IValueConverter
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
         var text = value?.ToString() ?? "";
-        var key = text is "Отменено" or "Отменена" or "Отменён" ? "NegativeBrush" : text is "Использован" ? "MutedBrush" : "PositiveBrush";
+        var key = text is "Отменено" or "Отменена" or "Отменён" ? "NegativeBrush" : text is "Использован" or "Завершено" ? "MutedBrush" : "PositiveBrush";
         return System.Windows.Application.Current.FindResource(key);
     }
 

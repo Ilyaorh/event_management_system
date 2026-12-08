@@ -11,15 +11,23 @@ namespace EventManagement.Core.Data;
 
 public static class DatabaseInitializer
 {
-    public static async Task InitializeAsync(EventManagementDbContext db, CancellationToken cancellationToken)
+    /// <summary>Применяет миграции. Демонстрационные данные и администратор создаются только по явному запросу.</summary>
+    public static async Task InitializeAsync(EventManagementDbContext db, CancellationToken cancellationToken, DatabaseOptions? options = null)
     {
-        await db.Database.EnsureCreatedAsync(cancellationToken);
-        if (!await db.Accounts.AnyAsync(cancellationToken))
-        {
-            var accounts = new AccountService(db);
-            await accounts.CreateAsync("admin", "admin123", "Главный администратор", "Admin", cancellationToken);
-            await accounts.CreateAsync("organizer", "organizer123", "Организатор Ирина", "Organizer", cancellationToken);
-        }
+        options ??= new DatabaseOptions();
+        await db.Database.MigrateAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(options.AdminLogin) && !string.IsNullOrEmpty(options.AdminPassword) && !await db.Accounts.AnyAsync(cancellationToken))
+            await new AccountService(db).CreateAsync(options.AdminLogin, options.AdminPassword, "Администратор", Access.Admin, cancellationToken);
+        if (options.SeedDemoData)
+            await SeedDemoAsync(db, cancellationToken);
+    }
+
+    public static Task<bool> HasAccountsAsync(EventManagementDbContext db, CancellationToken cancellationToken) =>
+        db.Accounts.AnyAsync(cancellationToken);
+
+    /// <summary>Демонстрационные данные: только для учебного стенда (EVENTS_SEED_DEMO=true).</summary>
+    public static async Task SeedDemoAsync(EventManagementDbContext db, CancellationToken cancellationToken)
+    {
         if (await db.Events.AnyAsync(cancellationToken))
             return;
         var events = new EventService(db);

@@ -8,11 +8,28 @@ namespace EventManagement.Desktop.Views;
 
 public partial class EventDialog : Window
 {
-    public EventDialog()
+    private readonly EventDto? existing;
+
+    public EventDialog(EventDto? existing = null)
     {
         InitializeComponent();
-        DateBox.Text = DateTime.Now.AddDays(14).ToString("dd.MM.yyyy");
-        CapacityBox.Text = "50";
+        this.existing = existing;
+        if (existing is null)
+        {
+            DateBox.Text = DateTime.Now.AddDays(14).ToString("dd.MM.yyyy");
+            CapacityBox.Text = "50";
+            return;
+        }
+        var local = existing.StartDate.ToLocalTime();
+        Title = "Редактирование мероприятия";
+        HeaderText.Text = "Редактирование";
+        SaveButton.Content = "Сохранить";
+        TitleBox.Text = existing.Title;
+        DescriptionBox.Text = existing.Description;
+        DateBox.Text = local.ToString("dd.MM.yyyy");
+        TimeBox.Text = local.ToString("HH:mm");
+        LocationBox.Text = existing.Location;
+        CapacityBox.Text = existing.TotalCapacity.ToString();
     }
 
     private async void Save_Click(object sender, RoutedEventArgs e)
@@ -28,12 +45,15 @@ public partial class EventDialog : Window
             MessageDialog.Show("Проверьте вместимость", "Вместимость должна быть целым числом.");
             return;
         }
-        var request = new CreateEventRequest(TitleBox.Text, DescriptionBox.Text, new DateTimeOffset(local).ToUniversalTime(), LocationBox.Text, capacity);
+        var start = new DateTimeOffset(local).ToUniversalTime();
         var saved = await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            await new EventService(db).CreateAsync(request, CancellationToken.None);
-        });
+            await using var w = Work.Open();
+            if (existing is null)
+                await w.Events.CreateAsync(new CreateEventRequest(TitleBox.Text, DescriptionBox.Text, start, LocationBox.Text, capacity), CancellationToken.None);
+            else
+                await w.Events.UpdateAsync(existing.Id, new UpdateEventRequest(TitleBox.Text, DescriptionBox.Text, start, LocationBox.Text, capacity), Session.Account!, CancellationToken.None);
+        }, SaveButton);
         if (saved)
             DialogResult = true;
     }

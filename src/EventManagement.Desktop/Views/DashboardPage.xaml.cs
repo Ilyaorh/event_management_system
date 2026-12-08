@@ -19,10 +19,10 @@ public partial class DashboardPage : UserControl
     {
         await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            var stats = await new ReportService(db).StatisticsAsync(CancellationToken.None);
-            var events = await new EventService(db).ListAsync(CancellationToken.None);
-            var rows = await new ReportService(db).RegistrationsAsync(null, CancellationToken.None);
+            await using var w = Work.Open();
+            var stats = await w.Reports.StatisticsAsync(CancellationToken.None);
+            var events = await w.Events.ListAsync(CancellationToken.None);
+            var rows = await w.Reports.RegistrationsAsync(null, CancellationToken.None);
             EventsValue.Text = stats.Events.ToString();
             ParticipantsValue.Text = stats.Participants.ToString();
             ActiveValue.Text = stats.ActiveRegistrations.ToString();

@@ -5,7 +5,6 @@ using EventManagement.Core.Registrations;
 using EventManagement.Core.Tickets;
 using EventManagement.Core.Users;
 using EventManagement.Desktop.Services;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace EventManagement.Desktop.Views;
 
@@ -24,8 +23,8 @@ public partial class RegisterDialog : Window
     {
         await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            ParticipantBox.ItemsSource = await new ParticipantService(db).ListAsync(CancellationToken.None);
+            await using var w = Work.Open();
+            ParticipantBox.ItemsSource = await w.Participants.ListAsync(CancellationToken.None);
         });
     }
 
@@ -38,10 +37,10 @@ public partial class RegisterDialog : Window
         }
         var saved = await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            var service = new RegistrationService(db, new EventService(db), new TicketService(db), NullLogger<RegistrationService>.Instance);
+            await using var w = Work.Open();
+            var service = w.Registrations;
             await service.CreateAsync(new CreateRegistrationRequest(participant.Id, eventId), CancellationToken.None);
-        });
+        }, sender as System.Windows.Controls.Button);
         if (saved)
             DialogResult = true;
     }

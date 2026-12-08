@@ -1,6 +1,6 @@
 # База данных
 
-Приложение работает с PostgreSQL 16, база `event_management`. Таблицы создаются через Entity Framework Core при первом запуске, начальные данные добавляет `DatabaseInitializer`. Скриншоты ниже сделаны в pgAdmin 4.
+Приложение работает с PostgreSQL 16, база `event_management`. Схема создаётся миграциями Entity Framework Core (`src/EventManagement.Core/Migrations`), которые применяются при запуске. Демонстрационные данные добавляются только при `EVENTS_SEED_DEMO=true`. Скриншоты ниже сделаны в pgAdmin 4.
 
 ![Схема в pgAdmin](img/db/erd.png)
 
@@ -49,3 +49,15 @@
 ![Столбцы Accounts](img/db/cols_Accounts.png)
 
 ![Данные Accounts](img/db/data_Accounts.png)
+
+## Ограничения целостности (актуально)
+
+| Таблица | Ограничение |
+|---|---|
+| Events | `TotalCapacity BETWEEN 1 AND 100000`; `AvailableSeats >= 0 AND <= TotalCapacity`; `Status IN ('Published','Cancelled')`; длины: Title 200, Description 2000, Location 300 |
+| Registrations | `Status IN ('Active','Cancelled')`; уникальность активной пары (EventId, UserId) |
+| Tickets | `Status IN ('Active','Used','Cancelled')`; уникальны RegistrationId и UniqueCode (64) |
+| Accounts | `Role IN ('Admin','Organizer')`; уникальный Login (64); `IsActive` — признак блокировки; PasswordHash — PBKDF2 с солью |
+| Participants | Name до 200 символов |
+
+Внешние ключи `ON DELETE RESTRICT`. Миграции, обновление старой базы и резервное копирование: [14_quickstart.md](14_quickstart.md), разделы 14.9–14.10.

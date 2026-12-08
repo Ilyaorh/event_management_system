@@ -35,6 +35,7 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
                 <Button x:Name="CancelEventButton" Content="Отменить мероприятие" Style="{StaticResource Danger}" Margin="0,0,12,0" Click="CancelEvent_Click" />
+                <Button Content="Изменить" Margin="0,0,12,0" Click="Edit_Click" />
                 <Button Content="Записать участника" Margin="0,0,12,0" Click="Register_Click" />
                 <Button Content="Новое мероприятие" Style="{StaticResource Primary}" Click="Create_Click" />
             </StackPanel>

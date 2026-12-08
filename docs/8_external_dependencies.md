@@ -13,3 +13,6 @@
 | Git | Контроль версий |
 
 Конкретные версии библиотек должны быть зафиксированы в файлах проекта.
+
+---
+**Актуальное состояние.** Npgsql.EntityFrameworkCore.PostgreSQL 9.0.4, QRCoder 1.6.0, Microsoft.EntityFrameworkCore.Design 9.0.1 (только для миграций), xUnit 2.9.2, Microsoft.AspNetCore.Mvc.Testing 9.0.4 (тесты API). Среда: .NET 9, PostgreSQL 16.

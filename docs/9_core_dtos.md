@@ -70,3 +70,6 @@ public record TicketDto(
     string Status
 );
 ```
+
+---
+**Актуальное состояние.** Во всех DTO вместо `DateTime` используется `DateTimeOffset` (хранится в UTC). Добавлены `UpdateEventRequest`, `AccountDto` (с полем `IsActive`), `StatisticsDto`, `RegistrationRow`, `CheckInRequest`. Исходный код: `src/EventManagement.Core/Contracts/Models.cs`.

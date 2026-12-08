@@ -1,0 +1,22 @@
+<Window x:Class="EventManagement.Desktop.Views.FirstRunWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Первая настройка" Width="520" SizeToContent="Height" WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize" Background="{StaticResource CardBrush}">
+    <StackPanel Margin="40,32">
+        <TextBlock Text="Первая настройка" Style="{StaticResource Title}" FontSize="28" Margin="0,0,0,8" />
+        <TextBlock Text="В базе нет учётных записей. Создайте администратора — пароль задаёте вы, заранее известных паролей нет." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,24" />
+        <TextBlock Text="Логин" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+        <TextBox x:Name="LoginBox" Text="admin" />
+        <TextBlock Text="Имя" Style="{StaticResource Caption}" Margin="0,16,0,4" />
+        <TextBox x:Name="NameBox" Text="Администратор" />
+        <TextBlock Text="Пароль (от 8 символов, буквы и цифры)" Style="{StaticResource Caption}" Margin="0,16,0,4" />
+        <PasswordBox x:Name="PasswordBox" />
+        <TextBlock Text="Повтор пароля" Style="{StaticResource Caption}" Margin="0,16,0,4" />
+        <PasswordBox x:Name="RepeatBox" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,32,0,0">
+            <Button Content="Выход" IsCancel="True" Margin="0,0,12,0" />
+            <Button x:Name="CreateButton" Content="Создать" Style="{StaticResource Primary}" IsDefault="True" Click="Create_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>

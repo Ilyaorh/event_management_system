@@ -98,6 +98,7 @@ public class RegistrationTests
         var (ev, user) = await Prepare(db);
         var service = Service(db);
         var created = await service.CreateAsync(new CreateRegistrationRequest(user.Id, ev.Id), Ct);
+        await db.Events.Where(x => x.Id == ev.Id).ExecuteUpdateAsync(x => x.SetProperty(e => e.StartDate, DateTimeOffset.UtcNow.AddMinutes(30)), Ct);
         var tickets = new TicketService(db);
         await tickets.CheckInAsync(created.Ticket.UniqueCode, Ct);
         var repeated = await Assert.ThrowsAsync<DomainException>(() => tickets.CheckInAsync(created.Ticket.UniqueCode, Ct));

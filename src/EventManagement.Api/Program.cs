@@ -7,8 +7,13 @@ using EventManagement.Core.Users;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddDbContext<EventManagementDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Events") ?? "Host=localhost;Port=5432;Database=event_management;Username=postgres"));
+// Строка подключения и ключ API берутся из конфигурации/переменных окружения (ConnectionStrings__Events, Api__Key).
+var connection = builder.Configuration.GetConnectionString("Events")
+    ?? throw new InvalidOperationException("Не задана строка подключения ConnectionStrings__Events (см. .env.example).");
+var apiKey = builder.Configuration["Api:Key"];
+if (string.IsNullOrWhiteSpace(apiKey) || apiKey.Length < 16)
+    throw new InvalidOperationException("Не задан ключ API Api__Key (не короче 16 символов, см. .env.example).");
+builder.Services.AddDbContext<EventManagementDbContext>(options => options.UseNpgsql(connection));
 builder.Services.AddScoped<EventService>();
 builder.Services.AddScoped<IEventCapacityService>(provider => provider.GetRequiredService<EventService>());
 builder.Services.AddScoped<ParticipantService>();
@@ -17,8 +22,31 @@ builder.Services.AddScoped<RegistrationService>();
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
-    await DatabaseInitializer.InitializeAsync(scope.ServiceProvider.GetRequiredService<EventManagementDbContext>(), CancellationToken.None);
+    var options = new DatabaseOptions(
+        SeedDemoData: builder.Configuration.GetValue<bool>("Database:SeedDemo"),
+        AdminLogin: builder.Configuration["Database:AdminLogin"],
+        AdminPassword: builder.Configuration["Database:AdminPassword"]);
+    await DatabaseInitializer.InitializeAsync(scope.ServiceProvider.GetRequiredService<EventManagementDbContext>(), CancellationToken.None, options);
 }
+
+// Аутентификация: все /api/* требуют заголовок X-Api-Key. Операции администратора
+// (отмена мероприятий, управление учётными записями) через API не публикуются.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        var supplied = context.Request.Headers["X-Api-Key"].ToString();
+        var a = System.Text.Encoding.UTF8.GetBytes(supplied);
+        var b = System.Text.Encoding.UTF8.GetBytes(apiKey);
+        if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(a, b))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(new { code = "UNAUTHORIZED", message = "Требуется действительный ключ API." });
+            return;
+        }
+    }
+    await next(context);
+});
 
 app.Use(async (context, next) =>
 {
@@ -30,8 +58,9 @@ app.Use(async (context, next) =>
     {
         context.Response.StatusCode = error.Code switch
         {
+            "ACCESS_DENIED" => StatusCodes.Status403Forbidden,
             "EVENT_NOT_FOUND" or "USER_NOT_FOUND" or "REGISTRATION_NOT_FOUND" or "TICKET_NOT_FOUND" => StatusCodes.Status404NotFound,
-            "EVENT_FULL" or "EVENT_CANCELLED" or "EVENT_STARTED" or "DUPLICATE_REGISTRATION" or "TICKET_ALREADY_GENERATED" or "TICKET_NOT_ACTIVE" or "ALREADY_CHECKED_IN" or "CAPACITY_INVALID" => StatusCodes.Status409Conflict,
+            "EVENT_FULL" or "EVENT_CANCELLED" or "EVENT_STARTED" or "DUPLICATE_REGISTRATION" or "TICKET_ALREADY_GENERATED" or "TICKET_NOT_ACTIVE" or "ALREADY_CHECKED_IN" or "CAPACITY_INVALID" or "REGISTRATION_CANCELLED" or "CHECKIN_TOO_EARLY" or "CHECKIN_CLOSED" => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status400BadRequest
         };
         await context.Response.WriteAsJsonAsync(new { code = error.Code, message = error.Message }, context.RequestAborted);
@@ -68,3 +97,5 @@ app.MapPost("/api/tickets/check-in", async (CheckInRequest request, ITicketServi
     return Results.NoContent();
 });
 app.Run();
+
+public partial class Program;

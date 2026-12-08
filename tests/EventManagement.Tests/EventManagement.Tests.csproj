@@ -10,6 +10,8 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="9.0.4" />
     <ProjectReference Include="../../src/EventManagement.Core/EventManagement.Core.csproj" />
+    <ProjectReference Include="../../src/EventManagement.Api/EventManagement.Api.csproj" />
   </ItemGroup>
 </Project>

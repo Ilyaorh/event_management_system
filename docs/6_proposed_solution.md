@@ -36,3 +36,6 @@ EventManagement/
  ├── README.md
  └── EventManagement.sln
 ```
+
+---
+**Фактическая структура репозитория:** `src/EventManagement.Core` (бизнес-логика, данные, миграции), `src/EventManagement.Desktop` (WPF), `src/EventManagement.Api` (учебный HTTP API), `tests/EventManagement.Tests` (xUnit на PostgreSQL), `db/` (инициализация и обновление БД), `scripts/`, `docs/`. Отдельные проекты `Events/Registrations/Users/Tickets/Contracts` объединены в `Core`.

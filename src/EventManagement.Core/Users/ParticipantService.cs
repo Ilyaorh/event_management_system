@@ -11,6 +11,8 @@ public sealed class ParticipantService(EventManagementDbContext db)
         ArgumentNullException.ThrowIfNull(request);
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new DomainException("INVALID_PARTICIPANT", "Укажите имя участника.");
+        if (request.Name.Trim().Length > 200)
+            throw new DomainException("INVALID_PARTICIPANT", "Имя не длиннее 200 символов.");
         var user = new ParticipantRecord { Id = Guid.NewGuid(), Name = request.Name.Trim() };
         db.Participants.Add(user);
         await db.SaveChangesAsync(cancellationToken);

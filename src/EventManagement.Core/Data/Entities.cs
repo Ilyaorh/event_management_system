@@ -42,4 +42,5 @@ public sealed class AccountRecord
     public string PasswordHash { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string Role { get; set; } = "Organizer";
+    public bool IsActive { get; set; } = true;
 }

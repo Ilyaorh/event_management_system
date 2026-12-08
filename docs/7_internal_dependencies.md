@@ -39,3 +39,6 @@ EventModule
 ```
 
 Это позволяет уменьшить связанность модулей.
+
+---
+**Актуальное состояние.** `Desktop → Core`, `Api → Core`, `Tests → Core, Api`. Модули внутри Core: Registrations → Events (интерфейс `IEventCapacityService`), Registrations → Tickets (`ITicketService`); Accounts и Reports независимы.

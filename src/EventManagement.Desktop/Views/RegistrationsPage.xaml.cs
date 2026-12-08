@@ -6,7 +6,6 @@ using EventManagement.Core.Registrations;
 using EventManagement.Core.Reports;
 using EventManagement.Core.Tickets;
 using EventManagement.Desktop.Services;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace EventManagement.Desktop.Views;
 
@@ -23,8 +22,8 @@ public partial class RegistrationsPage : UserControl
     {
         await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            var events = (await new EventService(db).ListAsync(CancellationToken.None)).ToList();
+            await using var w = Work.Open();
+            var events = (await w.Events.ListAsync(CancellationToken.None)).ToList();
             events.Insert(0, new EventDto(Guid.Empty, "Все мероприятия", "", DateTimeOffset.UtcNow, "", 0, 0, ""));
             EventFilter.ItemsSource = events;
             EventFilter.SelectedIndex = 0;
@@ -45,8 +44,8 @@ public partial class RegistrationsPage : UserControl
         Guid? eventId = filter is null || filter.Id == Guid.Empty ? null : filter.Id;
         await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            var rows = await new ReportService(db).RegistrationsAsync(eventId, CancellationToken.None);
+            await using var w = Work.Open();
+            var rows = await w.Reports.RegistrationsAsync(eventId, CancellationToken.None);
             Grid.ItemsSource = rows.Select(x => new RegistrationView(x, x.ParticipantName, x.EventTitle, Texts.Date(x.RegisteredAt),
                 Texts.RegistrationStatus(x.Status), Texts.TicketStatus(x.TicketStatus))).ToList();
             CountText.Text = $"Записей: {rows.Count}";
@@ -62,8 +61,8 @@ public partial class RegistrationsPage : UserControl
         }
         await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            var ticket = await new TicketService(db).GetAsync(row.Source.TicketId, CancellationToken.None);
+            await using var w = Work.Open();
+            var ticket = await w.Tickets.GetAsync(row.Source.TicketId, CancellationToken.None);
             new TicketWindow(ticket, row.ParticipantName, row.EventTitle) { Owner = Window.GetWindow(this) }.ShowDialog();
         });
     }
@@ -79,10 +78,10 @@ public partial class RegistrationsPage : UserControl
             return;
         await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            var service = new RegistrationService(db, new EventService(db), new TicketService(db), NullLogger<RegistrationService>.Instance);
+            await using var w = Work.Open();
+            var service = w.Registrations;
             await service.CancelAsync(row.Source.RegistrationId, CancellationToken.None);
-        });
+        }, sender as System.Windows.Controls.Button);
         await LoadAsync();
     }
 

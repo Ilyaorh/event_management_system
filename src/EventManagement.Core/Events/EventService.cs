@@ -15,6 +15,7 @@ public sealed class EventService(EventManagementDbContext db) : IEventCapacitySe
             throw new DomainException("INVALID_EVENT", "Вместимость должна быть больше нуля.");
         if (request.StartDate <= DateTimeOffset.UtcNow)
             throw new DomainException("INVALID_EVENT", "Дата мероприятия должна быть в будущем.");
+        ValidateFields(request.Title, request.Description, request.Location, request.TotalCapacity);
         var item = new EventRecord
         {
             Id = Guid.NewGuid(),
@@ -36,14 +37,103 @@ public sealed class EventService(EventManagementDbContext db) : IEventCapacitySe
         return events.OrderBy(item => item.StartDate).Select(ToDto).ToArray();
     }
 
-    public async Task CancelAsync(Guid id, CancellationToken cancellationToken)
+    /// <summary>
+    /// Отмена мероприятия (только администратор). В одной транзакции: статус мероприятия -> Cancelled,
+    /// активные регистрации и неиспользованные билеты -> Cancelled. Регистрации с уже использованным
+    /// билетом сохраняются как история фактического прохода.
+    /// </summary>
+    public async Task CancelAsync(Guid id, AccountDto actor, CancellationToken cancellationToken)
     {
-        var item = await db.Events.SingleOrDefaultAsync(x => x.Id == id, cancellationToken)
-            ?? throw new DomainException("EVENT_NOT_FOUND", "Мероприятие не найдено.");
-        if (item.Status == "Cancelled")
-            return;
-        item.Status = "Cancelled";
-        await db.SaveChangesAsync(cancellationToken);
+        Access.RequireAdmin(actor);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var item = await db.Events.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, cancellationToken)
+                ?? throw new DomainException("EVENT_NOT_FOUND", "Мероприятие не найдено.");
+            if (item.Status == "Cancelled")
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return;
+            }
+            var registrationIds = db.Registrations.Where(r => r.EventId == id && r.Status == "Active").Select(r => r.Id);
+            await db.Tickets.Where(t => t.Status == "Active" && registrationIds.Contains(t.RegistrationId))
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, "Cancelled"), cancellationToken);
+            var usedRegistrations = db.Tickets.Where(t => t.Status == "Used").Select(t => t.RegistrationId);
+            await db.Registrations.Where(r => r.EventId == id && r.Status == "Active" && !usedRegistrations.Contains(r.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, "Cancelled"), cancellationToken);
+            var stillActive = await db.Registrations.CountAsync(r => r.EventId == id && r.Status == "Active", cancellationToken);
+            await db.Events.Where(x => x.Id == id).ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.Status, "Cancelled")
+                .SetProperty(x => x.AvailableSeats, x => x.TotalCapacity - stillActive), cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            db.ChangeTracker.Clear();
+            throw;
+        }
+    }
+
+    /// <summary>Редактирование: нельзя менять отменённые и уже начавшиеся мероприятия, вместимость не ниже числа занятых мест.</summary>
+    public async Task<EventDto> UpdateAsync(Guid id, UpdateEventRequest request, AccountDto actor, CancellationToken cancellationToken)
+    {
+        Access.RequireStaff(actor);
+        ArgumentNullException.ThrowIfNull(request);
+        if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Location))
+            throw new DomainException("INVALID_EVENT", "Название и место обязательны.");
+        if (request.TotalCapacity < 1)
+            throw new DomainException("INVALID_EVENT", "Вместимость должна быть больше нуля.");
+        ValidateFields(request.Title, request.Description, request.Location, request.TotalCapacity);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var item = await db.Events.FromSqlInterpolated($"SELECT * FROM \"Events\" WHERE \"Id\" = {id} FOR UPDATE")
+                .AsNoTracking().SingleOrDefaultAsync(cancellationToken)
+                ?? throw new DomainException("EVENT_NOT_FOUND", "Мероприятие не найдено.");
+            if (item.Status == "Cancelled")
+                throw new DomainException("EVENT_CANCELLED", "Отменённое мероприятие нельзя редактировать.");
+            if (item.StartDate <= DateTimeOffset.UtcNow)
+                throw new DomainException("EVENT_STARTED", "Прошедшее или начавшееся мероприятие нельзя редактировать.");
+            if (request.StartDate <= DateTimeOffset.UtcNow)
+                throw new DomainException("INVALID_EVENT", "Дата мероприятия должна быть в будущем.");
+            var occupied = item.TotalCapacity - item.AvailableSeats;
+            if (request.TotalCapacity < occupied)
+                throw new DomainException("CAPACITY_BELOW_REGISTERED", $"Вместимость не может быть меньше числа занятых мест ({occupied}).");
+            var title = request.Title.Trim();
+            var description = request.Description?.Trim() ?? "";
+            var location = request.Location.Trim();
+            var seats = request.TotalCapacity - occupied;
+            await db.Events.Where(x => x.Id == id).ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.Title, title)
+                .SetProperty(x => x.Description, description)
+                .SetProperty(x => x.StartDate, request.StartDate)
+                .SetProperty(x => x.Location, location)
+                .SetProperty(x => x.TotalCapacity, request.TotalCapacity)
+                .SetProperty(x => x.AvailableSeats, seats), cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            return new EventDto(id, title, description, request.StartDate, location, request.TotalCapacity, seats, item.Status);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            db.ChangeTracker.Clear();
+            throw;
+        }
+    }
+
+    private static void ValidateFields(string title, string? description, string location, int capacity)
+    {
+        if (title.Trim().Length > 200)
+            throw new DomainException("INVALID_EVENT", "Название не длиннее 200 символов.");
+        if ((description?.Trim().Length ?? 0) > 2000)
+            throw new DomainException("INVALID_EVENT", "Описание не длиннее 2000 символов.");
+        if (location.Trim().Length > 300)
+            throw new DomainException("INVALID_EVENT", "Место не длиннее 300 символов.");
+        if (capacity > 100000)
+            throw new DomainException("INVALID_EVENT", "Вместимость не больше 100000.");
     }
 
     public async Task<EventDto> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -63,12 +153,12 @@ public sealed class EventService(EventManagementDbContext db) : IEventCapacitySe
             return new ReserveSpotResult(false, "EVENT_CANCELLED");
         if (current.StartDate <= DateTimeOffset.UtcNow)
             return new ReserveSpotResult(false, "EVENT_STARTED");
-        var changed = await db.Events.Where(x => x.Id == request.EventId && x.Status == "Published" && x.AvailableSeats > 0)
+        var changed = await db.Events.Where(x => x.Id == request.EventId && x.Status == "Published" && x.AvailableSeats > 0 && x.StartDate > DateTimeOffset.UtcNow)
             .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.AvailableSeats, x => x.AvailableSeats - 1), cancellationToken);
         if (changed == 1)
             return new ReserveSpotResult(true, null);
         var item = await db.Events.AsNoTracking().SingleOrDefaultAsync(x => x.Id == request.EventId, cancellationToken);
-        return new ReserveSpotResult(false, item is null ? "EVENT_NOT_FOUND" : item.Status != "Published" ? "EVENT_CANCELLED" : "EVENT_FULL");
+        return new ReserveSpotResult(false, item is null ? "EVENT_NOT_FOUND" : item.Status != "Published" ? "EVENT_CANCELLED" : item.StartDate <= DateTimeOffset.UtcNow ? "EVENT_STARTED" : "EVENT_FULL");
     }
 
     public async Task ReleaseAsync(Guid eventId, CancellationToken cancellationToken)

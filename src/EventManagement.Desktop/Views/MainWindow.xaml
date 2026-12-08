@@ -30,7 +30,8 @@
                         <TextBlock x:Name="UserName" FontSize="13" HorizontalAlignment="Right" />
                         <TextBlock x:Name="UserRole" Style="{StaticResource Caption}" HorizontalAlignment="Right" Margin="0,2,0,0" />
                     </StackPanel>
-                    <Button Content="Выйти" Click="Logout_Click" Height="30" Margin="20,0,0,0" FontSize="13" />
+                    <Button Content="Пароль" Click="Password_Click" Height="30" Margin="20,0,0,0" FontSize="13" />
+                    <Button Content="Выйти" Click="Logout_Click" Height="30" Margin="12,0,0,0" FontSize="13" />
                 </StackPanel>
             </Grid>
         </Border>

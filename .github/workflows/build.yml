@@ -12,11 +12,11 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_PASSWORD: ci-only-password
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -28,3 +28,6 @@ jobs:
       - run: dotnet restore
       - run: dotnet build --no-restore
       - run: dotnet test --no-build
+        env:
+          TEST_DB_SERVER: "Host=localhost;Port=5432;Username=postgres;Password=ci-only-password"
+          TEST_DB_SERVER_PASSWORD_REQUIRED: "1"

@@ -1,3 +1,4 @@
+# Запуск: cp .env.example .env  →  заполнить пароли  →  docker compose up -d --build
 services:
   db:
     image: postgres:16
@@ -5,11 +6,16 @@ services:
     environment:
       POSTGRES_DB: event_management
       POSTGRES_USER: postgres
-      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
+      APP_DB_USER: ${APP_DB_USER:-event_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Задайте APP_DB_PASSWORD в .env}
+    # Порт доступен только с этого компьютера (127.0.0.1), а не из сети
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d event_management"]
       interval: 5s
@@ -23,9 +29,18 @@ services:
       db:
         condition: service_healthy
     environment:
-      ConnectionStrings__Events: "Host=db;Port=5432;Database=event_management;Username=postgres"
+      ConnectionStrings__Events: "Host=db;Port=5432;Database=event_management;Username=${APP_DB_USER:-event_app};Password=${APP_DB_PASSWORD}"
+      Api__Key: ${API_KEY:?Задайте API_KEY в .env}
+      Database__SeedDemo: ${EVENTS_SEED_DEMO:-false}
+      Database__AdminLogin: ${EVENTS_ADMIN_LOGIN:-}
+      Database__AdminPassword: ${EVENTS_ADMIN_PASSWORD:-}
+    # API доступен только локально; для внешнего доступа ставьте перед ним HTTPS-прокси
     ports:
-      - "5090:8080"
+      - "127.0.0.1:5090:8080"
+    networks: [backend]
+
+networks:
+  backend:
 
 volumes:
   pgdata:

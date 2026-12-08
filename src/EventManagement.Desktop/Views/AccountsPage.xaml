@@ -9,15 +9,20 @@
             <ColumnDefinition Width="340" />
         </Grid.ColumnDefinitions>
         <DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,16,0,0">
+                <Button Content="Сбросить пароль" Margin="0,0,12,0" Click="Reset_Click" />
+                <Button x:Name="ToggleButton" Content="Заблокировать / разблокировать" Click="Toggle_Click" />
+            </StackPanel>
             <StackPanel DockPanel.Dock="Top" Margin="0,0,0,24">
                 <TextBlock Text="Пользователи" Style="{StaticResource Title}" />
                 <TextBlock Text="Учётные записи сотрудников и их роли" Style="{StaticResource Caption}" Margin="0,8,0,0" />
             </StackPanel>
-            <DataGrid x:Name="Grid">
+            <DataGrid x:Name="Grid" SelectionMode="Single">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Логин" Binding="{Binding Login}" Width="180" />
                     <DataGridTextColumn Header="Имя" Binding="{Binding DisplayName}" Width="*" />
-                    <DataGridTextColumn Header="Роль" Binding="{Binding RoleTitle}" Width="180" />
+                    <DataGridTextColumn Header="Роль" Binding="{Binding RoleTitle}" Width="160" />
+                    <DataGridTextColumn Header="Статус" Binding="{Binding StateTitle}" Width="140" />
                 </DataGrid.Columns>
             </DataGrid>
         </DockPanel>
@@ -27,14 +32,14 @@
             <TextBox x:Name="LoginBox" />
             <TextBlock Text="Имя" Style="{StaticResource Caption}" Margin="0,16,0,4" />
             <TextBox x:Name="NameBox" />
-            <TextBlock Text="Пароль" Style="{StaticResource Caption}" Margin="0,16,0,4" />
+            <TextBlock Text="Пароль (от 8 символов, буквы и цифры)" Style="{StaticResource Caption}" Margin="0,16,0,4" />
             <PasswordBox x:Name="PasswordBox" />
             <TextBlock Text="Роль" Style="{StaticResource Caption}" Margin="0,16,0,4" />
             <ComboBox x:Name="RoleBox" SelectedIndex="0">
                 <ComboBoxItem Content="Организатор" Tag="Organizer" />
                 <ComboBoxItem Content="Администратор" Tag="Admin" />
             </ComboBox>
-            <Button Content="Добавить" Style="{StaticResource Primary}" Margin="0,24,0,0" HorizontalAlignment="Left" Click="Add_Click" />
+            <Button x:Name="AddButton" Content="Добавить" Style="{StaticResource Primary}" Margin="0,24,0,0" HorizontalAlignment="Left" Click="Add_Click" />
         </StackPanel>
     </Grid>
 </UserControl>

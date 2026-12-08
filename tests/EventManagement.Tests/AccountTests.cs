@@ -17,8 +17,8 @@ public class AccountTests
         using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         var service = new AccountService(db);
-        await service.CreateAsync("admin", "secret1", "Админ", "Admin", Ct);
-        var account = await service.LoginAsync("admin", "secret1", Ct);
+        await service.CreateAsync("admin", "secret12", "Админ", "Admin", Ct);
+        var account = await service.LoginAsync("admin", "secret12", Ct);
         Assert.Equal("Admin", account.Role);
     }
 
@@ -28,7 +28,7 @@ public class AccountTests
         using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
         var service = new AccountService(db);
-        await service.CreateAsync("admin", "secret1", "Админ", "Admin", Ct);
+        await service.CreateAsync("admin", "secret12", "Админ", "Admin", Ct);
         var error = await Assert.ThrowsAsync<DomainException>(() => service.LoginAsync("admin", "other", Ct));
         Assert.Equal("INVALID_CREDENTIALS", error.Code);
     }
@@ -40,7 +40,7 @@ public class AccountTests
         await using var db = fixture.Open();
         var events = new EventService(db);
         var item = await events.CreateAsync(new CreateEventRequest("Форум", "", DateTimeOffset.UtcNow.AddDays(3), "Зал", 5), Ct);
-        await events.CancelAsync(item.Id, Ct);
+        await events.CancelAsync(item.Id, new AccountDto(Guid.NewGuid(), "a", "A", "Admin"), Ct);
         var result = await events.ReserveAsync(new ReserveSpotRequest(item.Id, Guid.NewGuid()), Ct);
         Assert.Equal("EVENT_CANCELLED", result.ErrorCode);
     }
@@ -50,7 +50,7 @@ public class AccountTests
     {
         using var fixture = new PostgresFixture();
         await using var db = fixture.Open();
-        await DatabaseInitializer.InitializeAsync(db, Ct);
+        await DatabaseInitializer.InitializeAsync(db, Ct, new DatabaseOptions(SeedDemoData: true));
         var stats = await new ReportService(db).StatisticsAsync(Ct);
         Assert.Equal(4, stats.Events);
         Assert.True(stats.ActiveRegistrations > 0);

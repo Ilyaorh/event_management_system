@@ -8,22 +8,34 @@ namespace EventManagement.Core.Accounts;
 public sealed class AccountService(EventManagementDbContext db)
 {
     private const int Iterations = 100_000;
+    public const int MinPasswordLength = 8;
 
     public async Task<AccountDto> LoginAsync(string login, string password, CancellationToken cancellationToken)
     {
         var account = await db.Accounts.AsNoTracking().SingleOrDefaultAsync(x => x.Login == (login ?? "").Trim(), cancellationToken);
         if (account is null || !Verify(password ?? "", account.PasswordHash))
             throw new DomainException("INVALID_CREDENTIALS", "Неверный логин или пароль.");
-        return new AccountDto(account.Id, account.Login, account.DisplayName, account.Role);
+        if (!account.IsActive)
+            throw new DomainException("ACCOUNT_BLOCKED", "Учётная запись заблокирована. Обратитесь к администратору.");
+        return ToDto(account);
     }
 
+    /// <summary>Создание учётной записи. Для вызова из интерфейса используйте CreateAsync(actor, ...): только администратор.</summary>
+    public async Task<AccountDto> CreateAsync(AccountDto actor, string login, string password, string displayName, string role, CancellationToken cancellationToken)
+    {
+        Access.RequireAdmin(actor);
+        return await CreateAsync(login, password, displayName, role, cancellationToken);
+    }
+
+    /// <summary>Создание без проверки актёра: первичная настройка (первый администратор) и тесты.</summary>
     public async Task<AccountDto> CreateAsync(string login, string password, string displayName, string role, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(login) || string.IsNullOrWhiteSpace(displayName))
             throw new DomainException("INVALID_ACCOUNT", "Логин и имя обязательны.");
-        if (string.IsNullOrEmpty(password) || password.Length < 6)
-            throw new DomainException("INVALID_ACCOUNT", "Пароль должен быть не короче шести символов.");
-        if (role != "Admin" && role != "Organizer")
+        if (login.Trim().Length > 64 || displayName.Trim().Length > 200)
+            throw new DomainException("INVALID_ACCOUNT", "Слишком длинный логин или имя.");
+        ValidatePassword(password);
+        if (role != Access.Admin && role != Access.Organizer)
             throw new DomainException("INVALID_ACCOUNT", "Неизвестная роль.");
         if (await db.Accounts.AnyAsync(x => x.Login == login.Trim(), cancellationToken))
             throw new DomainException("LOGIN_EXISTS", "Такой логин уже занят.");
@@ -37,14 +49,66 @@ public sealed class AccountService(EventManagementDbContext db)
         };
         db.Accounts.Add(account);
         await db.SaveChangesAsync(cancellationToken);
-        return new AccountDto(account.Id, account.Login, account.DisplayName, account.Role);
+        return ToDto(account);
     }
 
-    public async Task<IReadOnlyList<AccountDto>> ListAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<AccountDto>> ListAsync(AccountDto actor, CancellationToken cancellationToken)
     {
+        Access.RequireAdmin(actor);
         var items = await db.Accounts.AsNoTracking().OrderBy(x => x.Login).ToListAsync(cancellationToken);
-        return items.Select(x => new AccountDto(x.Id, x.Login, x.DisplayName, x.Role)).ToArray();
+        return items.Select(ToDto).ToArray();
     }
+
+    /// <summary>Смена собственного пароля: нужен действующий пароль.</summary>
+    public async Task ChangeOwnPasswordAsync(AccountDto actor, string currentPassword, string newPassword, CancellationToken cancellationToken)
+    {
+        Access.RequireStaff(actor);
+        var account = await db.Accounts.SingleOrDefaultAsync(x => x.Id == actor.Id, cancellationToken)
+            ?? throw new DomainException("ACCOUNT_NOT_FOUND", "Учётная запись не найдена.");
+        if (!account.IsActive || !Verify(currentPassword ?? "", account.PasswordHash))
+            throw new DomainException("INVALID_CREDENTIALS", "Текущий пароль указан неверно.");
+        ValidatePassword(newPassword);
+        account.PasswordHash = Hash(newPassword);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Сброс пароля другого сотрудника — только администратор.</summary>
+    public async Task ResetPasswordAsync(AccountDto actor, Guid accountId, string newPassword, CancellationToken cancellationToken)
+    {
+        Access.RequireAdmin(actor);
+        ValidatePassword(newPassword);
+        var account = await db.Accounts.SingleOrDefaultAsync(x => x.Id == accountId, cancellationToken)
+            ?? throw new DomainException("ACCOUNT_NOT_FOUND", "Учётная запись не найдена.");
+        account.PasswordHash = Hash(newPassword);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Блокировка/разблокировка — только администратор. Себя и последнего активного администратора заблокировать нельзя.</summary>
+    public async Task SetActiveAsync(AccountDto actor, Guid accountId, bool active, CancellationToken cancellationToken)
+    {
+        Access.RequireAdmin(actor);
+        var account = await db.Accounts.SingleOrDefaultAsync(x => x.Id == accountId, cancellationToken)
+            ?? throw new DomainException("ACCOUNT_NOT_FOUND", "Учётная запись не найдена.");
+        if (!active)
+        {
+            if (account.Id == actor.Id)
+                throw new DomainException("INVALID_ACCOUNT", "Нельзя заблокировать собственную учётную запись.");
+            if (account.Role == Access.Admin && !await db.Accounts.AnyAsync(x => x.Id != account.Id && x.Role == Access.Admin && x.IsActive, cancellationToken))
+                throw new DomainException("INVALID_ACCOUNT", "Нельзя заблокировать последнего администратора.");
+        }
+        account.IsActive = active;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Требования: не короче 8 символов, хотя бы одна буква и одна цифра.</summary>
+    public static void ValidatePassword(string? password)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length < MinPasswordLength || password.Length > 128
+            || !password.Any(char.IsLetter) || !password.Any(char.IsDigit))
+            throw new DomainException("WEAK_PASSWORD", "Пароль: от 8 до 128 символов, минимум одна буква и одна цифра.");
+    }
+
+    private static AccountDto ToDto(AccountRecord x) => new(x.Id, x.Login, x.DisplayName, x.Role, x.IsActive);
 
     private static string Hash(string password)
     {

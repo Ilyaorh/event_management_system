@@ -5,13 +5,15 @@ namespace EventManagement.Tests;
 
 internal sealed class PostgresFixture : IDisposable
 {
-    private const string Server = "Host=localhost;Port=5432;Username=postgres";
+    // Параметры тестового сервера PostgreSQL берутся из переменной окружения TEST_DB_SERVER
+    // (пример: "Host=localhost;Port=5432;Username=postgres;Password=...").
+    private static readonly string Server = Environment.GetEnvironmentVariable("TEST_DB_SERVER") ?? "Host=localhost;Port=5432;Username=postgres";
     private readonly string name = $"event_test_{Guid.NewGuid():N}";
 
     public PostgresFixture()
     {
         using var db = Open();
-        db.Database.EnsureCreated();
+        db.Database.Migrate();
     }
 
     public EventManagementDbContext Open()

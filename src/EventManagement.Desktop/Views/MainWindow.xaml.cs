@@ -32,6 +32,12 @@ public partial class MainWindow : Window
         };
     }
 
+    private void Password_Click(object sender, RoutedEventArgs e)
+    {
+        if (new PasswordDialog { Owner = this }.ShowDialog() == true)
+            MessageDialog.Show("Пароль изменён", "Новый пароль сохранён. При следующем входе используйте его.");
+    }
+
     private void Logout_Click(object sender, RoutedEventArgs e)
     {
         App.ShowLogin();

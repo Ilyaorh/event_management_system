@@ -21,14 +21,9 @@ public partial class AccountsPage : UserControl
     {
         await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            var accounts = await new AccountService(db).ListAsync(CancellationToken.None);
-            Grid.ItemsSource = accounts.Select(x => new
-            {
-                x.Login,
-                x.DisplayName,
-                RoleTitle = x.Role == "Admin" ? "Администратор" : "Организатор"
-            }).ToList();
+            await using var w = Work.Open();
+            var accounts = await w.Accounts.ListAsync(Session.Account!, CancellationToken.None);
+            Grid.ItemsSource = accounts.Select(x => new AccountRow(x.Id, x.Login, x.DisplayName, x.Role == "Admin" ? "Администратор" : "Организатор", x.IsActive ? "Активна" : "Заблокирована", x.IsActive)).ToList();
         });
     }
 
@@ -37,9 +32,9 @@ public partial class AccountsPage : UserControl
         var role = ((ComboBoxItem)RoleBox.SelectedItem).Tag?.ToString() ?? "Organizer";
         var added = await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            await new AccountService(db).CreateAsync(LoginBox.Text, PasswordBox.Password, NameBox.Text, role, CancellationToken.None);
-        });
+            await using var w = Work.Open();
+            await w.Accounts.CreateAsync(Session.Account!, LoginBox.Text, PasswordBox.Password, NameBox.Text, role, CancellationToken.None);
+        }, AddButton);
         if (!added)
             return;
         LoginBox.Clear();
@@ -47,4 +42,34 @@ public partial class AccountsPage : UserControl
         PasswordBox.Clear();
         await LoadAsync();
     }
+
+    private AccountRow? Selected()
+    {
+        if (Grid.SelectedItem is AccountRow row)
+            return row;
+        MessageDialog.Show("Выберите сотрудника", "Отметьте учётную запись в списке.");
+        return null;
+    }
+
+    private async void Reset_Click(object sender, RoutedEventArgs e)
+    {
+        if (Selected() is { } row)
+            new PasswordDialog(row.Id, row.Login) { Owner = Window.GetWindow(this) }.ShowDialog();
+        await Task.CompletedTask;
+    }
+
+    private async void Toggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (Selected() is not { } row)
+            return;
+        var done = await Guard.RunAsync(async () =>
+        {
+            await using var w = Work.Open();
+            await w.Accounts.SetActiveAsync(Session.Account!, row.Id, !row.IsActive, CancellationToken.None);
+        }, ToggleButton);
+        if (done)
+            await LoadAsync();
+    }
+
+    private sealed record AccountRow(Guid Id, string Login, string DisplayName, string RoleTitle, string StateTitle, bool IsActive);
 }

@@ -1,5 +1,4 @@
 using System.Windows;
-using EventManagement.Core.Accounts;
 using EventManagement.Core.Contracts;
 using EventManagement.Desktop.Services;
 
@@ -19,8 +18,8 @@ public partial class LoginWindow : Window
         LoginButton.IsEnabled = false;
         try
         {
-            await using var db = Db.Open();
-            Session.Account = await new AccountService(db).LoginAsync(LoginBox.Text, PasswordBox.Password, CancellationToken.None);
+            await using var w = Work.Open();
+            Session.Account = await w.Accounts.LoginAsync(LoginBox.Text, PasswordBox.Password, CancellationToken.None);
             new MainWindow().Show();
             Close();
         }
@@ -31,7 +30,7 @@ public partial class LoginWindow : Window
         }
         catch (Exception error)
         {
-            ErrorText.Text = "Ошибка базы данных: " + error.Message;
+            ErrorText.Text = Guard.Describe(error, out _);
             ErrorText.Visibility = Visibility.Visible;
         }
         finally

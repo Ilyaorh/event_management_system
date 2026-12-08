@@ -58,3 +58,6 @@
 - регистрация пользователя;
 - получение данных профиля;
 - управление ролями (Участник, Организатор).
+
+---
+**Актуальное состояние.** Модули реализованы как папки проекта `EventManagement.Core` (`Events`, `Registrations`, `Users`, `Tickets`, `Accounts`, `Reports`, `Data`, `Contracts`, `Migrations`). `ApiHost` — отдельный учебный проект `EventManagement.Api` с ключом `X-Api-Key`. Состояния мероприятия: `Published`, `Cancelled`; «Завершено» вычисляется по дате. Подробнее: [27_requirements_traceability.md](27_requirements_traceability.md).

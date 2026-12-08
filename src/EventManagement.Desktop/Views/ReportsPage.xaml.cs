@@ -24,8 +24,8 @@ public partial class ReportsPage : UserControl
     {
         await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            var events = (await new EventService(db).ListAsync(CancellationToken.None)).ToList();
+            await using var w = Work.Open();
+            var events = (await w.Events.ListAsync(CancellationToken.None)).ToList();
             events.Insert(0, new EventDto(Guid.Empty, "Все мероприятия", "", DateTimeOffset.UtcNow, "", 0, 0, ""));
             EventFilter.ItemsSource = events;
             EventFilter.SelectedIndex = 0;
@@ -46,8 +46,8 @@ public partial class ReportsPage : UserControl
         Guid? eventId = filter is null || filter.Id == Guid.Empty ? null : filter.Id;
         await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            rows = await new ReportService(db).RegistrationsAsync(eventId, CancellationToken.None);
+            await using var w = Work.Open();
+            rows = await w.Reports.RegistrationsAsync(eventId, CancellationToken.None);
         });
         Grid.ItemsSource = rows.Select(x => new
         {

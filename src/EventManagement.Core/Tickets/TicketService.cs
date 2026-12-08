@@ -33,13 +33,36 @@ public sealed class TicketService(EventManagementDbContext db) : ITicketService
         return ToDto(ticket);
     }
 
+    /// <summary>Проход разрешён за 2 часа до начала и не позднее 12 часов после начала мероприятия.</summary>
+    public static readonly TimeSpan CheckInOpensBefore = TimeSpan.FromHours(2);
+    public static readonly TimeSpan CheckInClosesAfter = TimeSpan.FromHours(12);
+
     public async Task CheckInAsync(string uniqueCode, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(uniqueCode))
             throw new DomainException("INVALID_TICKET", "Укажите код билета.");
-        var ticket = await db.Tickets.AsNoTracking().SingleOrDefaultAsync(x => x.UniqueCode == uniqueCode, cancellationToken)
+        var code = uniqueCode.Trim();
+        var info = await (from t in db.Tickets.AsNoTracking()
+                          join r in db.Registrations.AsNoTracking() on t.RegistrationId equals r.Id
+                          join e in db.Events.AsNoTracking() on r.EventId equals e.Id
+                          where t.UniqueCode == code
+                          select new { t.Id, TicketStatus = t.Status, RegistrationStatus = r.Status, EventStatus = e.Status, e.StartDate })
+            .SingleOrDefaultAsync(cancellationToken)
             ?? throw new DomainException("TICKET_NOT_FOUND", "Билет не найден.");
-        var changed = await db.Tickets.Where(x => x.Id == ticket.Id && x.Status == "Active")
+        if (info.EventStatus == "Cancelled")
+            throw new DomainException("EVENT_CANCELLED", "Мероприятие отменено, проход по билету невозможен.");
+        if (info.RegistrationStatus != "Active")
+            throw new DomainException("REGISTRATION_CANCELLED", "Регистрация отменена, проход по билету невозможен.");
+        if (info.TicketStatus == "Used")
+            throw new DomainException("TICKET_NOT_ACTIVE", "Билет уже использован.");
+        if (info.TicketStatus != "Active")
+            throw new DomainException("TICKET_NOT_ACTIVE", "Билет отменён.");
+        var now = DateTimeOffset.UtcNow;
+        if (now < info.StartDate - CheckInOpensBefore)
+            throw new DomainException("CHECKIN_TOO_EARLY", "Проход ещё не открыт: он начинается за 2 часа до мероприятия.");
+        if (now > info.StartDate + CheckInClosesAfter)
+            throw new DomainException("CHECKIN_CLOSED", "Время прохода по билету истекло.");
+        var changed = await db.Tickets.Where(x => x.Id == info.Id && x.Status == "Active")
             .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Status, "Used"), cancellationToken);
         if (changed != 1)
             throw new DomainException("TICKET_NOT_ACTIVE", "Билет уже использован или отменён.");

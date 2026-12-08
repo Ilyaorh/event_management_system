@@ -80,3 +80,7 @@ coverage/
 *.key
 appsettings.*.local.json
 *.log
+
+.env
+appsettings.local.json
+publish/

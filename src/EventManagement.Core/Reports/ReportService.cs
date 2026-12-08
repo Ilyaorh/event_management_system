@@ -21,7 +21,8 @@ public sealed class ReportService(EventManagementDbContext db)
 
     public async Task<StatisticsDto> StatisticsAsync(CancellationToken cancellationToken)
     {
-        var events = await db.Events.AsNoTracking().Where(x => x.Status == "Published").ToListAsync(cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var events = await db.Events.AsNoTracking().Where(x => x.Status == "Published" && x.StartDate > now).ToListAsync(cancellationToken);
         var participants = await db.Participants.CountAsync(cancellationToken);
         var active = await db.Registrations.CountAsync(x => x.Status == "Active", cancellationToken);
         var cancelled = await db.Registrations.CountAsync(x => x.Status == "Cancelled", cancellationToken);
@@ -41,15 +42,19 @@ public sealed class ReportService(EventManagementDbContext db)
                 Cell(row.EventTitle),
                 row.RegisteredAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
                 row.Status == "Cancelled" ? "Отменена" : "Активна",
-                row.TicketCode,
+                Cell(row.TicketCode),
                 row.TicketStatus switch { "Used" => "Использован", "Cancelled" => "Отменён", _ => "Действует" }));
         }
         return text.ToString();
     }
 
-    private static string Cell(string value)
+    /// <summary>Экранирует разделители и нейтрализует формулы (=, +, -, @, табуляция, возврат каретки).</summary>
+    public static string Cell(string value)
     {
-        if (value.IndexOfAny([';', '"', '\n']) < 0)
+        value ??= "";
+        if (value.Length > 0 && (value[0] is '=' or '+' or '-' or '@' or '\t' or '\r'))
+            value = "'" + value;
+        if (value.IndexOfAny([';', '"', '\n', '\r']) < 0)
             return value;
         return "\"" + value.Replace("\"", "\"\"") + "\"";
     }

@@ -26,13 +26,13 @@ public partial class EventsPage : UserControl
     {
         await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            var events = await new EventService(db).ListAsync(CancellationToken.None);
+            await using var w = Work.Open();
+            var events = await w.Events.ListAsync(CancellationToken.None);
             EventList.ItemsSource = events.Select(x =>
             {
                 var local = x.StartDate.ToLocalTime();
                 return new EventRow(x.Id, x.StartDate, local.ToString("dd"), local.ToString("MMM, HH:mm", Ru), x.Title, x.Location,
-                    $"{x.TotalCapacity - x.AvailableSeats} / {x.TotalCapacity}", Texts.EventStatus(x.Status), x.Status);
+                    $"{x.TotalCapacity - x.AvailableSeats} / {x.TotalCapacity}", Texts.EventStatus(x.Status, x.StartDate), x.Status);
             }).ToList();
             CountText.Text = $"Всего мероприятий: {events.Count}";
         });
@@ -42,6 +42,29 @@ public partial class EventsPage : UserControl
     {
         var dialog = new EventDialog { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() == true)
+            await LoadAsync();
+    }
+
+    private async void Edit_Click(object sender, RoutedEventArgs e)
+    {
+        if (EventList.SelectedItem is not EventRow row)
+        {
+            MessageDialog.Show("Выберите мероприятие", "Отметьте мероприятие в списке, которое нужно изменить.");
+            return;
+        }
+        EventDto? current = null;
+        if (!await Guard.RunAsync(async () =>
+        {
+            await using var w = Work.Open();
+            current = await w.Events.GetAsync(row.Id, CancellationToken.None);
+        }))
+            return;
+        if (current!.Status == "Cancelled" || current.StartDate <= DateTimeOffset.UtcNow)
+        {
+            MessageDialog.Show("Редактирование недоступно", "Отменённые и уже начавшиеся мероприятия изменять нельзя.");
+            return;
+        }
+        if (new EventDialog(current) { Owner = Window.GetWindow(this) }.ShowDialog() == true)
             await LoadAsync();
     }
 
@@ -68,9 +91,9 @@ public partial class EventsPage : UserControl
             return;
         await Guard.RunAsync(async () =>
         {
-            await using var db = Db.Open();
-            await new EventService(db).CancelAsync(row.Id, CancellationToken.None);
-        });
+            await using var w = Work.Open();
+            await w.Events.CancelAsync(row.Id, Session.Account!, CancellationToken.None);
+        }, sender as System.Windows.Controls.Button);
         await LoadAsync();
     }
 
