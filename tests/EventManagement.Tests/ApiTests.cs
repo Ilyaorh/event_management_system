@@ -59,6 +59,21 @@ public class ApiTests
     }
 
     [Fact]
+    public async Task CreateEvent_WithNonUtcOffset_IsStoredAsUtc()
+    {
+        using var fixture = new PostgresFixture();
+        await using var factory = Start(fixture);
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", Key);
+        var local = new DateTimeOffset(DateTime.UtcNow.AddDays(5), TimeSpan.Zero).ToOffset(TimeSpan.FromHours(3));
+        var created = await client.PostAsJsonAsync("/api/events", new CreateEventRequest("С часовым поясом", "", local, "Зал", 5));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var ev = (await created.Content.ReadFromJsonAsync<EventDto>())!;
+        Assert.Equal(local.UtcDateTime, ev.StartDate.UtcDateTime);
+        Assert.Equal(TimeSpan.Zero, ev.StartDate.Offset);
+    }
+
+    [Fact]
     public async Task CheckIn_TooEarly_ReturnsConflict()
     {
         using var fixture = new PostgresFixture();

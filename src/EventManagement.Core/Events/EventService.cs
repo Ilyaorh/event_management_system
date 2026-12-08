@@ -21,7 +21,7 @@ public sealed class EventService(EventManagementDbContext db) : IEventCapacitySe
             Id = Guid.NewGuid(),
             Title = request.Title.Trim(),
             Description = request.Description?.Trim() ?? "",
-            StartDate = request.StartDate,
+            StartDate = request.StartDate.ToUniversalTime(),
             Location = request.Location.Trim(),
             TotalCapacity = request.TotalCapacity,
             AvailableSeats = request.TotalCapacity
@@ -108,13 +108,13 @@ public sealed class EventService(EventManagementDbContext db) : IEventCapacitySe
             await db.Events.Where(x => x.Id == id).ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.Title, title)
                 .SetProperty(x => x.Description, description)
-                .SetProperty(x => x.StartDate, request.StartDate)
+                .SetProperty(x => x.StartDate, request.StartDate.ToUniversalTime())
                 .SetProperty(x => x.Location, location)
                 .SetProperty(x => x.TotalCapacity, request.TotalCapacity)
                 .SetProperty(x => x.AvailableSeats, seats), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             db.ChangeTracker.Clear();
-            return new EventDto(id, title, description, request.StartDate, location, request.TotalCapacity, seats, item.Status);
+            return new EventDto(id, title, description, request.StartDate.ToUniversalTime(), location, request.TotalCapacity, seats, item.Status);
         }
         catch
         {
