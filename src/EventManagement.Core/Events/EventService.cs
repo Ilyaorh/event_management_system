@@ -38,9 +38,20 @@ public sealed class EventService(EventManagementDbContext db) : IEventCapacitySe
     }
 
     /// <summary>
-    /// Отмена мероприятия (только администратор). В одной транзакции: статус мероприятия -> Cancelled,
-    /// активные регистрации и неиспользованные билеты -> Cancelled. Регистрации с уже использованным
-    /// билетом сохраняются как история фактического прохода.
+    /// Блокирует строку мероприятия (SELECT ... FOR UPDATE) до конца текущей транзакции.
+    /// Единый порядок блокировок во всех операциях: мероприятие -> регистрация -> билет.
+    /// Это исключает взаимоблокировки и гонки между регистрацией, отменой регистрации,
+    /// отменой мероприятия, редактированием и отметкой прохода.
+    /// </summary>
+    internal static Task<EventRecord?> LockEventAsync(EventManagementDbContext db, Guid id, CancellationToken cancellationToken) =>
+        db.Events.FromSqlInterpolated($"SELECT * FROM \"Events\" WHERE \"Id\" = {id} FOR UPDATE")
+            .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// Отмена мероприятия (только администратор). В одной транзакции: сначала блокируется запись мероприятия,
+    /// затем статус мероприятия -> Cancelled, активные регистрации и неиспользованные билеты -> Cancelled.
+    /// Регистрации с уже использованным билетом сохраняются как история фактического прохода.
+    /// Конкурентная регистрация ждёт снятия блокировки и после неё получает EVENT_CANCELLED.
     /// </summary>
     public async Task CancelAsync(Guid id, AccountDto actor, CancellationToken cancellationToken)
     {
@@ -48,13 +59,14 @@ public sealed class EventService(EventManagementDbContext db) : IEventCapacitySe
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
-            var item = await db.Events.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, cancellationToken)
+            var item = await LockEventAsync(db, id, cancellationToken)
                 ?? throw new DomainException("EVENT_NOT_FOUND", "Мероприятие не найдено.");
             if (item.Status == "Cancelled")
             {
                 await transaction.CommitAsync(cancellationToken);
                 return;
             }
+            await db.Events.Where(x => x.Id == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Cancelled"), cancellationToken);
             var registrationIds = db.Registrations.Where(r => r.EventId == id && r.Status == "Active").Select(r => r.Id);
             await db.Tickets.Where(t => t.Status == "Active" && registrationIds.Contains(t.RegistrationId))
                 .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, "Cancelled"), cancellationToken);
@@ -63,7 +75,6 @@ public sealed class EventService(EventManagementDbContext db) : IEventCapacitySe
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, "Cancelled"), cancellationToken);
             var stillActive = await db.Registrations.CountAsync(r => r.EventId == id && r.Status == "Active", cancellationToken);
             await db.Events.Where(x => x.Id == id).ExecuteUpdateAsync(s => s
-                .SetProperty(x => x.Status, "Cancelled")
                 .SetProperty(x => x.AvailableSeats, x => x.TotalCapacity - stillActive), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             db.ChangeTracker.Clear();
@@ -89,8 +100,7 @@ public sealed class EventService(EventManagementDbContext db) : IEventCapacitySe
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
-            var item = await db.Events.FromSqlInterpolated($"SELECT * FROM \"Events\" WHERE \"Id\" = {id} FOR UPDATE")
-                .AsNoTracking().SingleOrDefaultAsync(cancellationToken)
+            var item = await LockEventAsync(db, id, cancellationToken)
                 ?? throw new DomainException("EVENT_NOT_FOUND", "Мероприятие не найдено.");
             if (item.Status == "Cancelled")
                 throw new DomainException("EVENT_CANCELLED", "Отменённое мероприятие нельзя редактировать.");
