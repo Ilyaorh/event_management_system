@@ -1,6 +1,6 @@
 # 14. Инструкция установки, сборки и запуска
 
-Документ описывает три сценария: разработка, запуск с Docker и установка готовой сборки у пользователя.
+Документ описывает три сценария: разработка, запуск с Docker и установка готовой сборки у пользователя. Команды в блоках `powershell` рассчитаны на Windows PowerShell 5.1 и PowerShell 7.
 
 ## 14.1. Требования
 
@@ -21,7 +21,13 @@ winget install --id Microsoft.DotNet.SDK.9 -e
 winget install --id Docker.DockerDesktop -e   # или: winget install --id PostgreSQL.PostgreSQL.16 -e
 ```
 
-После установки перезапустите терминал.
+После установки перезапустите терминал. Docker Desktop при первом запуске может попросить включить WSL 2 и перезагрузить компьютер. Проверка:
+
+```powershell
+git --version
+dotnet --list-sdks     # должна быть строка 9.0.x
+docker version
+```
 
 ## 14.2. Получение проекта и настройка
 
@@ -29,9 +35,10 @@ winget install --id Docker.DockerDesktop -e   # или: winget install --id Post
 git clone https://github.com/Ilyaorh/event_management_system.git
 cd event_management_system
 Copy-Item .env.example .env
+notepad .env
 ```
 
-Откройте `.env` и задайте свои значения: `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `API_KEY` (не короче 16 символов). Файл `.env` в репозиторий не попадает. Пароли приложения не хранятся в исходном коде.
+В `.env` задайте свои значения: `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `API_KEY` (не короче 16 символов) и тот же пароль в строке `EVENTS_DB`. Не используйте в паролях символы `;`, `'`, `"` и `$`: они ломают строку подключения и подстановку в Docker Compose. Файл `.env` в репозиторий не попадает. Пароли приложения не хранятся в исходном коде.
 
 ## 14.3. Вариант A: PostgreSQL в Docker
 
@@ -40,7 +47,7 @@ docker compose up -d db
 docker compose ps      # статус db должен быть healthy
 ```
 
-При первом создании тома скрипт `db/init/01_app_role.sh` создаёт роль `event_app` (не суперпользователь), владельца базы `event_management`. Порт 5432 доступен только с этого компьютера.
+При первом создании тома скрипт `db/init/01_app_role.sh` создаёт роль `event_app` (не суперпользователь), владельца базы `event_management`. Порт 5432 доступен только с этого компьютера. Важно: скрипт выполняется только один раз. Если потом поменять `APP_DB_PASSWORD` в `.env`, измените пароль роли командой из п. 14.11, а не удалением тома.
 
 ## 14.4. Вариант B: отдельно установленный PostgreSQL
 
@@ -75,11 +82,14 @@ dotnet run --project src/EventManagement.Desktop
 
 ```powershell
 docker compose up -d --build
-curl http://127.0.0.1:5090/health
-curl -H "X-Api-Key: <API_KEY>" http://127.0.0.1:5090/api/events
+curl.exe http://127.0.0.1:5090/health
+curl.exe -H "X-Api-Key: <API_KEY>" http://127.0.0.1:5090/api/events
+# или без curl:
+Invoke-RestMethod http://127.0.0.1:5090/health
+Invoke-RestMethod -Headers @{ "X-Api-Key" = "<API_KEY>" } http://127.0.0.1:5090/api/events
 ```
 
-Без заголовка `X-Api-Key` все маршруты `/api/*` возвращают 401. Подробности: [api.md](api.md).
+В Windows PowerShell 5.1 команда `curl` является псевдонимом `Invoke-WebRequest` и не принимает ключ `-H`, поэтому нужно писать `curl.exe`. Без заголовка `X-Api-Key` все маршруты `/api/*` возвращают 401. Подробности: [api.md](api.md).
 
 ## 14.8. Публикация готовой сборки и установка у пользователя
 
@@ -89,7 +99,7 @@ curl -H "X-Api-Key: <API_KEY>" http://127.0.0.1:5090/api/events
 powershell -ExecutionPolicy Bypass -File scripts\publish.ps1
 ```
 
-Результат: папка `publish\EventManagement` (самодостаточная, .NET на компьютере пользователя не нужен). Скопируйте её пользователю и:
+Скрипт проверяет результат `dotnet publish`: при ошибке он завершается с ненулевым кодом и не пишет «Готово». Результат: папка `publish\EventManagement` (самодостаточная, .NET на компьютере пользователя не нужен). Скопируйте её пользователю и:
 
 1. создайте рядом с `EventManagement.exe` файл `appsettings.local.json`:
 
@@ -112,25 +122,68 @@ dotnet ef migrations add ИмяМиграции --project src/EventManagement.Co
 dotnet ef database update --project src/EventManagement.Core
 ```
 
-Если база была создана старой версией (до миграций), один раз выполните `db/upgrade_from_ensurecreated.sql` (он добавляет недостающие столбцы и ограничения и регистрирует начальную миграцию без потери данных).
+### Переход со старой версии (база без миграций)
+
+Если база была создана старой версией (до миграций, без роли `event_app`), выполните один раз `db/upgrade_from_ensurecreated.sql`. Скрипт:
+
+- сначала проверяет данные на новые ограничения длины и CHECK и при нарушениях останавливается со списком проблем, ничего не меняя;
+- добавляет недостающие столбцы и ограничения и регистрирует начальную миграцию;
+- создаёт роль `event_app` (или задаёт ей новый пароль) и делает её владельцем базы, таблиц и последовательностей;
+- блокирует демонстрационные учётные записи `organizer` и `admin` с известными паролями (`admin` — только если есть другой активный администратор);
+- в конце выводит количество записей и список учётных записей для сверки.
+
+Все изменения идут в одной транзакции, повторный запуск безопасен. Порядок (PostgreSQL в Docker):
+
+```powershell
+# 1. резервная копия (см. п. 14.10)
+docker exec event_management_db pg_dump -U postgres -Fc -f /tmp/backup.dump event_management
+docker cp event_management_db:/tmp/backup.dump .\backup.dump
+# 2. обновление; app_pass = APP_DB_PASSWORD из .env
+docker cp db\upgrade_from_ensurecreated.sql event_management_db:/tmp/upgrade.sql
+docker exec event_management_db psql -U postgres -d event_management -v app_user=event_app -v app_pass=<APP_DB_PASSWORD> -f /tmp/upgrade.sql
+# 3. запустите приложение: оно применит оставшиеся миграции
+```
+
+Без Docker: `psql -U postgres -d event_management -v app_user=event_app -v app_pass=<APP_DB_PASSWORD> -f db/upgrade_from_ensurecreated.sql`.
+
+После обновления войдите под своим администратором. Если активным остался только демонстрационный `admin`, сразу смените его пароль (кнопка «Пароль»), создайте личные учётные записи сотрудников и заблокируйте `admin` в разделе «Пользователи».
 
 ## 14.10. Резервное копирование и восстановление
 
-```bash
-./scripts/backup.sh backup.dump                       # копия (контейнер event_management_db)
-docker exec -i event_management_db pg_restore -U postgres -c -d event_management < backup.dump
+Windows PowerShell (Docker). Файл копируется через `docker cp`: перенаправление `>` в PowerShell 5.1 перекодирует данные и портит дамп, а оператор `<` в PowerShell не поддерживается.
+
+```powershell
+# копия
+docker exec event_management_db pg_dump -U postgres -Fc -f /tmp/backup.dump event_management
+docker cp event_management_db:/tmp/backup.dump .\backup.dump
+# восстановление (остановите приложение и API)
+docker compose stop api
+docker cp .\backup.dump event_management_db:/tmp/backup.dump
+docker exec event_management_db pg_restore -U postgres -d event_management --clean --if-exists /tmp/backup.dump
+docker compose start api
 ```
 
-Без Docker: `pg_dump -Fc -U postgres event_management > backup.dump` и `pg_restore -c -U postgres -d event_management backup.dump`.
+Linux / macOS / Git Bash: `./scripts/backup.sh backup.dump` и `docker exec -i event_management_db pg_restore -U postgres -d event_management --clean --if-exists < backup.dump`.
+
+Без Docker: `pg_dump -U postgres -Fc -f backup.dump event_management` и `pg_restore -U postgres -d event_management --clean --if-exists backup.dump`.
+
+Проверка восстановления: сравните количество записей до и после:
+
+```powershell
+docker exec event_management_db psql -U postgres -d event_management -c 'SELECT (SELECT count(*) FROM "Events") AS events, (SELECT count(*) FROM "Registrations") AS registrations, (SELECT count(*) FROM "Tickets") AS tickets;'
+```
 
 ## 14.11. Типичные ошибки
 
 | Симптом | Причина и решение |
 |---|---|
 | «База данных недоступна» при запуске | PostgreSQL не запущен или неверная строка подключения. Проверьте `docker compose ps`, значение `EVENTS_DB`, порт 5432 |
-| `password authentication failed` | Пароль в `EVENTS_DB` не совпадает с `APP_DB_PASSWORD`. Роль создаётся только при первом создании тома; чтобы пересоздать: `docker compose down -v` (данные будут удалены) |
+| `password authentication failed` | Пароль в `EVENTS_DB` не совпадает с паролем роли. Роль создаётся только при первом создании тома, поэтому после смены `APP_DB_PASSWORD` в `.env` задайте новый пароль роли без удаления данных: `docker exec -it event_management_db psql -U postgres -c "ALTER ROLE event_app WITH PASSWORD '<новый-пароль>'"`, затем `docker compose up -d api`. `docker compose down -v` удаляет все данные и для этого не нужен |
+| Не подходит пароль `postgres` | `POSTGRES_PASSWORD` тоже применяется только при создании тома. Смена изнутри контейнера (локальное подключение без пароля): `docker exec -it event_management_db psql -U postgres -c "ALTER ROLE postgres WITH PASSWORD '<новый-пароль>'"` |
 | `no password supplied` | В строке подключения нет `Password=` и не задан `EVENTS_DB_PASSWORD` |
 | `compose`: «Задайте ... в .env» | Не создан `.env` из `.env.example` |
+| `curl`: «Не удается привязать параметр Headers» | В Windows PowerShell пишите `curl.exe` или используйте `Invoke-RestMethod` (п. 14.7) |
+| `publish.ps1` пишет «Ошибка: dotnet publish ...» | Сборка не создана; исправьте ошибку из вывода выше и запустите скрипт повторно |
 | `dotnet` не найден | Установите .NET SDK 9 и перезапустите терминал |
 | Сборка WPF на Linux/macOS | WPF работает только в Windows; ядро и тесты собираются везде |
 | Порт 5432 занят | Остановите другой PostgreSQL или смените порт в `docker-compose.yml` |
