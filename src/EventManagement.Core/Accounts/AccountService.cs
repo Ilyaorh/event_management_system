@@ -83,21 +83,42 @@ public sealed class AccountService(EventManagementDbContext db)
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Блокировка/разблокировка — только администратор. Себя и последнего активного администратора заблокировать нельзя.</summary>
+    /// <summary>
+    /// Блокировка/разблокировка — только администратор. Себя и последнего активного администратора заблокировать нельзя.
+    /// Все записи администраторов блокируются в одном порядке (по Id) до конца транзакции, поэтому одновременная
+    /// блокировка нескольких администраторов выполняется последовательно и всегда оставляет хотя бы одного активного.
+    /// Заблокированный тем временем администратор выполнить операцию не может.
+    /// </summary>
     public async Task SetActiveAsync(AccountDto actor, Guid accountId, bool active, CancellationToken cancellationToken)
     {
         Access.RequireAdmin(actor);
-        var account = await db.Accounts.SingleOrDefaultAsync(x => x.Id == accountId, cancellationToken)
-            ?? throw new DomainException("ACCOUNT_NOT_FOUND", "Учётная запись не найдена.");
-        if (!active)
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
         {
-            if (account.Id == actor.Id)
-                throw new DomainException("INVALID_ACCOUNT", "Нельзя заблокировать собственную учётную запись.");
-            if (account.Role == Access.Admin && !await db.Accounts.AnyAsync(x => x.Id != account.Id && x.Role == Access.Admin && x.IsActive, cancellationToken))
-                throw new DomainException("INVALID_ACCOUNT", "Нельзя заблокировать последнего администратора.");
+            var admins = await db.Accounts
+                .FromSqlRaw("SELECT * FROM \"Accounts\" WHERE \"Role\" = 'Admin' ORDER BY \"Id\" FOR UPDATE")
+                .AsNoTracking().ToListAsync(cancellationToken);
+            if (!admins.Any(x => x.Id == actor.Id && x.IsActive))
+                throw new DomainException("ACCOUNT_BLOCKED", "Учётная запись администратора заблокирована или удалена.");
+            var account = await db.Accounts.SingleOrDefaultAsync(x => x.Id == accountId, cancellationToken)
+                ?? throw new DomainException("ACCOUNT_NOT_FOUND", "Учётная запись не найдена.");
+            if (!active)
+            {
+                if (account.Id == actor.Id)
+                    throw new DomainException("INVALID_ACCOUNT", "Нельзя заблокировать собственную учётную запись.");
+                if (account.Role == Access.Admin && !admins.Any(x => x.Id != account.Id && x.IsActive))
+                    throw new DomainException("INVALID_ACCOUNT", "Нельзя заблокировать последнего администратора.");
+            }
+            account.IsActive = active;
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
-        account.IsActive = active;
-        await db.SaveChangesAsync(cancellationToken);
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     /// <summary>Требования: не короче 8 символов, хотя бы одна буква и одна цифра.</summary>
