@@ -7,6 +7,13 @@ namespace EventManagement.Core.Reports;
 
 public sealed class ReportService(EventManagementDbContext db)
 {
+    /// <summary>
+    /// Единое условие «открытого» мероприятия для статистики и пользовательского интерфейса:
+    /// мероприятие опубликовано и ещё не началось (регистрация возможна).
+    /// </summary>
+    public static bool IsOpenEvent(string status, DateTimeOffset startDate, DateTimeOffset now) =>
+        status == "Published" && startDate > now;
+
     public async Task<IReadOnlyList<RegistrationRow>> RegistrationsAsync(Guid? eventId, CancellationToken cancellationToken)
     {
         var query = from r in db.Registrations.AsNoTracking()
@@ -22,6 +29,7 @@ public sealed class ReportService(EventManagementDbContext db)
     public async Task<StatisticsDto> StatisticsAsync(CancellationToken cancellationToken)
     {
         var now = DateTimeOffset.UtcNow;
+        // Условие совпадает с IsOpenEvent (выражение записано явно, чтобы выполняться на стороне PostgreSQL).
         var events = await db.Events.AsNoTracking().Where(x => x.Status == "Published" && x.StartDate > now).ToListAsync(cancellationToken);
         var participants = await db.Participants.CountAsync(cancellationToken);
         var active = await db.Registrations.CountAsync(x => x.Status == "Active", cancellationToken);
