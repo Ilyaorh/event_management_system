@@ -1,7 +1,9 @@
 using EventManagement.Core.Contracts;
 using EventManagement.Core.Data;
+using EventManagement.Core.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace EventManagement.Core.Registrations;
 
@@ -11,12 +13,18 @@ public sealed class RegistrationService(
     ITicketService tickets,
     ILogger<RegistrationService> logger)
 {
+    /// <summary>
+    /// Регистрация участника. Запись мероприятия блокируется первой (как в отмене мероприятия и редактировании),
+    /// поэтому проверка дубликата и резервирование места выполняются последовательно для одного мероприятия.
+    /// Нарушение уникального индекса активных регистраций преобразуется в DUPLICATE_REGISTRATION.
+    /// </summary>
     public async Task<RegistrationWithTicket> CreateAsync(CreateRegistrationRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            await EventService.LockEventAsync(db, request.EventId, cancellationToken);
             if (!await db.Participants.AnyAsync(x => x.Id == request.UserId, cancellationToken))
                 throw new DomainException("USER_NOT_FOUND", "Участник не найден.");
             if (await db.Registrations.AnyAsync(x => x.UserId == request.UserId && x.EventId == request.EventId && x.Status == "Active", cancellationToken))
@@ -41,6 +49,12 @@ public sealed class RegistrationService(
             logger.LogInformation("Registration created: EventId={EventId}, RegistrationId={RegistrationId}", registration.EventId, registration.Id);
             return new RegistrationWithTicket(ToDto(registration), ticket);
         }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            db.ChangeTracker.Clear();
+            throw new DomainException("DUPLICATE_REGISTRATION", "Участник уже зарегистрирован.");
+        }
         catch
         {
             await transaction.RollbackAsync(CancellationToken.None);
@@ -49,6 +63,10 @@ public sealed class RegistrationService(
         }
     }
 
+    /// <summary>
+    /// Отмена регистрации. Порядок блокировок тот же: мероприятие -> регистрация -> билет. После блокировки
+    /// мероприятия регистрация перечитывается, чтобы учесть конкурентную отмену мероприятия или проход.
+    /// </summary>
     public async Task CancelAsync(Guid registrationId, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -56,6 +74,8 @@ public sealed class RegistrationService(
         {
             var registration = await db.Registrations.SingleOrDefaultAsync(x => x.Id == registrationId, cancellationToken)
                 ?? throw new DomainException("REGISTRATION_NOT_FOUND", "Регистрация не найдена.");
+            await EventService.LockEventAsync(db, registration.EventId, cancellationToken);
+            await db.Entry(registration).ReloadAsync(cancellationToken);
             if (registration.Status == "Cancelled")
             {
                 await transaction.CommitAsync(cancellationToken);
@@ -82,6 +102,9 @@ public sealed class RegistrationService(
             throw;
         }
     }
+
+    private static bool IsUniqueViolation(DbUpdateException ex) =>
+        ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
     private static RegistrationDto ToDto(RegistrationRecord x) => new(x.Id, x.UserId, x.EventId, x.RegisteredAt, x.Status);
 }
