@@ -1,5 +1,5 @@
 using System.Windows;
-using EventManagement.Core.Data;
+using EventManagement.Core.Contracts;
 using EventManagement.Desktop.Services;
 using EventManagement.Desktop.Views;
 
@@ -13,9 +13,8 @@ public partial class App : Application
         bool hasAccounts;
         try
         {
-            await using var db = Db.Open();
-            await DatabaseInitializer.InitializeAsync(db, CancellationToken.None, Db.StartupOptions);
-            hasAccounts = await DatabaseInitializer.HasAccountsAsync(db, CancellationToken.None);
+            // База данных создаётся и обновляется сервером; клиент только спрашивает, нужна ли первичная настройка.
+            hasAccounts = (await Api.GetAsync<SetupStatus>("api/setup/status", CancellationToken.None)).HasAccounts;
         }
         catch (Exception error)
         {
@@ -30,9 +29,23 @@ public partial class App : Application
             new FirstRunWindow().Show();
     }
 
+    /// <summary>Выход: сессия закрывается на сервере, на клиенте сбрасываются токен и сотрудник.</summary>
     public static void ShowLogin()
     {
+        var token = Api.Token;
+        Api.Token = null;
         Session.Account = null;
+        if (!string.IsNullOrEmpty(token))
+            _ = Api.LogoutAsync(token);
         new LoginWindow().Show();
+    }
+
+    /// <summary>Сессия больше не действует (например, сотрудника заблокировали): закрыть окна и открыть вход.</summary>
+    public static void ForceRelogin()
+    {
+        var open = Current.Windows.Cast<Window>().ToList();
+        ShowLogin();
+        foreach (var window in open)
+            window.Close();
     }
 }
