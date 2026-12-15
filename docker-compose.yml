@@ -28,9 +28,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Параметры PostgreSQL есть только у сервера. WPF-клиент подключается к API по адресу ApiUrl
+    # (по умолчанию http://localhost:5090), сотрудники входят по логину и паролю.
     environment:
       ConnectionStrings__Events: "Host=db;Port=5432;Database=event_management;Username=${APP_DB_USER:-event_app};Password=${APP_DB_PASSWORD}"
-      Api__Key: ${API_KEY:?Задайте API_KEY в .env}
       Database__SeedDemo: ${EVENTS_SEED_DEMO:-false}
       Database__AdminLogin: ${EVENTS_ADMIN_LOGIN:-}
       Database__AdminPassword: ${EVENTS_ADMIN_PASSWORD:-}
